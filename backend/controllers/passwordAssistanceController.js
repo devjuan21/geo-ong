@@ -3,6 +3,12 @@ const bcrypt = require('bcrypt');
 const { validationResult } = require('express-validator');
 const pool = require('../models/db');
 const { disconnectUserSockets, emitAdminPasswordAssistanceEvent } = require('../services/socketService');
+const {
+  isGmailConfigured,
+  sendPasswordAssistanceSubmittedEmail,
+  sendPasswordAssistanceApprovedEmail,
+  sendPasswordAssistanceRejectedEmail,
+} = require('../services/emailService');
 
 const paRateStore = new Map();
 const PA_RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -140,6 +146,18 @@ async function submitPasswordAssistanceTicket(req, res) {
       ticketReference,
       status: 'pending',
     });
+
+    if (isGmailConfigured()) {
+      setImmediate(() => {
+        sendPasswordAssistanceSubmittedEmail({
+          to: email,
+          fullName,
+          ticketReference,
+        }).catch((mailErr) => {
+          console.warn('[PasswordAssistance] Confirmation email failed:', mailErr.message);
+        });
+      });
+    }
 
     return res.status(201).json({
       ticketReference,
@@ -428,9 +446,32 @@ async function approvePasswordAssistanceTicket(req, res) {
       status: 'approved',
     });
 
+    let emailSent = false;
+    let emailError = null;
+    if (isGmailConfigured()) {
+      try {
+        await sendPasswordAssistanceApprovedEmail({
+          to: targetUser.email,
+          name: targetUser.name,
+          ticketReference: ticket.ticket_reference,
+          userCode: targetUser.user_code,
+          temporaryPassword,
+        });
+        emailSent = true;
+      } catch (mailErr) {
+        emailError =
+          mailErr.code === 'GMAIL_OAUTH_EXPIRED'
+            ? mailErr.message
+            : 'Gmail API email delivery failed. Please communicate the temporary password offline.';
+        console.warn('[PasswordAssistance] Approval email failed:', mailErr.message);
+      }
+    }
+
     // Returned ONCE in this authenticated Admin response; never stored or logged in plaintext
     return res.json({
-      message: 'Identity confirmed and temporary password generated. Communicate this temporary password through a verified offline or in-person channel.',
+      message: emailSent
+        ? 'Identity confirmed, temporary password generated, and notification email sent via Gmail API.'
+        : 'Identity confirmed and temporary password generated. Communicate this temporary password through a verified offline or in-person channel.',
       ticketId,
       ticketReference: ticket.ticket_reference,
       status: 'approved',
@@ -438,6 +479,8 @@ async function approvePasswordAssistanceTicket(req, res) {
       targetEmail: targetUser.email,
       temporaryPassword,
       mustChangePassword: true,
+      emailSent,
+      emailError,
     });
   } catch (err) {
     await conn.rollback().catch(() => {});
@@ -515,12 +558,34 @@ async function rejectPasswordAssistanceTicket(req, res) {
       status: 'rejected',
     });
 
+    let emailSent = false;
+    if (isGmailConfigured()) {
+      try {
+        const [tEmailRows] = await pool.query(
+          'SELECT submitted_name, submitted_email FROM password_assistance_tickets WHERE id = ? LIMIT 1',
+          [ticketId]
+        );
+        if (tEmailRows[0] && tEmailRows[0].submitted_email) {
+          await sendPasswordAssistanceRejectedEmail({
+            to: tEmailRows[0].submitted_email,
+            name: tEmailRows[0].submitted_name,
+            ticketReference: rows[0].ticket_reference,
+            reason: cleanReason,
+          });
+          emailSent = true;
+        }
+      } catch (mailErr) {
+        console.warn('[PasswordAssistance] Rejection email failed:', mailErr.message);
+      }
+    }
+
     return res.json({
       message: 'Password assistance ticket rejected.',
       ticketId,
       ticketReference: rows[0].ticket_reference,
       status: 'rejected',
       decisionReason: cleanReason,
+      emailSent,
     });
   } catch (err) {
     await conn.rollback().catch(() => {});

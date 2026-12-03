@@ -1,0 +1,320 @@
+const crypto = require('crypto');
+const { google } = require('googleapis');
+
+const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeHeaderValue(value) {
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function encodeSubjectHeader(subject) {
+  const clean = sanitizeHeaderValue(subject);
+  if (/^[\x20-\x7E]*$/.test(clean)) return clean;
+  return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+}
+
+function getGmailConfig() {
+  const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  const redirectUri = String(
+    process.env.GOOGLE_REDIRECT_URI || 'https://developers.google.com/oauthplayground'
+  ).trim();
+  const refreshToken = String(process.env.GMAIL_REFRESH_TOKEN || '').trim();
+  const senderEmail = String(process.env.GMAIL_SENDER_EMAIL || '').trim();
+
+  return {
+    clientId,
+    clientSecret,
+    redirectUri,
+    refreshToken,
+    senderEmail,
+    scope: GMAIL_SEND_SCOPE,
+  };
+}
+
+function isGmailConfigured() {
+  const cfg = getGmailConfig();
+  return Boolean(
+    cfg.clientId &&
+      cfg.clientSecret &&
+      cfg.redirectUri &&
+      cfg.refreshToken &&
+      cfg.senderEmail
+  );
+}
+
+function createOAuth2Client(cfg = getGmailConfig()) {
+  if (!cfg.clientId || !cfg.clientSecret || !cfg.redirectUri || !cfg.refreshToken) {
+    const err = new Error('Gmail API OAuth 2.0 credentials are not configured.');
+    err.code = 'GMAIL_NOT_CONFIGURED';
+    throw err;
+  }
+  const oauth2Client = new google.auth.OAuth2(
+    cfg.clientId,
+    cfg.clientSecret,
+    cfg.redirectUri
+  );
+  oauth2Client.setCredentials({ refresh_token: cfg.refreshToken });
+  return oauth2Client;
+}
+
+function buildMimeMessage({ from, to, subject, text, html }) {
+  const cleanFrom = sanitizeHeaderValue(from);
+  const cleanTo = sanitizeHeaderValue(to);
+  const encodedSubject = encodeSubjectHeader(subject);
+  const plainBody = String(text || '');
+
+  const baseHeaders = [
+    `From: ${cleanFrom}`,
+    `To: ${cleanTo}`,
+    `Subject: ${encodedSubject}`,
+    'MIME-Version: 1.0',
+  ];
+
+  let rawMessage;
+  if (html) {
+    const boundary = `geosafe_${crypto.randomBytes(12).toString('hex')}`;
+    const htmlBody = String(html);
+    rawMessage = [
+      ...baseHeaders,
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(plainBody, 'utf8').toString('base64'),
+      '',
+      `--${boundary}`,
+      'Content-Type: text/html; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(htmlBody, 'utf8').toString('base64'),
+      '',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+  } else {
+    rawMessage = [
+      ...baseHeaders,
+      'Content-Type: text/plain; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(plainBody, 'utf8').toString('base64'),
+      '',
+    ].join('\r\n');
+  }
+
+  return Buffer.from(rawMessage, 'utf8').toString('base64url');
+}
+
+function toSafeGmailError(err) {
+  const oauthErr = String(err?.response?.data?.error || '').toLowerCase();
+  const oauthDesc = String(err?.response?.data?.error_description || '').toLowerCase();
+  const msg = String(err?.message || '').toLowerCase();
+
+  if (
+    oauthErr === 'invalid_grant' ||
+    oauthDesc.includes('expired') ||
+    oauthDesc.includes('revoked') ||
+    msg.includes('invalid_grant')
+  ) {
+    const safe = new Error(
+      'Gmail OAuth refresh token is expired or revoked. Reauthorize via Google OAuth 2.0 Playground and update GMAIL_REFRESH_TOKEN.'
+    );
+    safe.code = 'GMAIL_OAUTH_EXPIRED';
+    return safe;
+  }
+
+  if (oauthErr === 'invalid_client' || oauthErr === 'unauthorized_client') {
+    const safe = new Error(
+      'Gmail OAuth client credentials or redirect URI are invalid.'
+    );
+    safe.code = 'GMAIL_OAUTH_CONFIG';
+    return safe;
+  }
+
+  if (err?.code === 'GMAIL_NOT_CONFIGURED') {
+    return err;
+  }
+
+  const safe = new Error('Gmail API email delivery failed.');
+  safe.code = 'GMAIL_SEND_FAILED';
+  return safe;
+}
+
+async function sendMail({ to, subject, text, html }, { gmailClient } = {}) {
+  const recipient = sanitizeHeaderValue(to);
+  if (!recipient) {
+    throw new Error('Recipient email address is required.');
+  }
+
+  const cfg = getGmailConfig();
+  if (!cfg.senderEmail) {
+    const err = new Error('GMAIL_SENDER_EMAIL is not configured.');
+    err.code = 'GMAIL_NOT_CONFIGURED';
+    throw err;
+  }
+
+  const raw = buildMimeMessage({
+    from: `GeoSafe Barangay Bayanan <${cfg.senderEmail}>`,
+    to: recipient,
+    subject,
+    text,
+    html,
+  });
+
+  try {
+    let gmail = gmailClient;
+    if (!gmail) {
+      const auth = createOAuth2Client(cfg);
+      gmail = google.gmail({ version: 'v1', auth });
+    }
+
+    const res = await gmail.users.messages.send({
+      userId: 'me',
+      requestBody: { raw },
+    });
+
+    return {
+      messageId: res?.data?.id || null,
+      threadId: res?.data?.threadId || null,
+    };
+  } catch (err) {
+    throw toSafeGmailError(err);
+  }
+}
+
+async function sendPasswordAssistanceSubmittedEmail({ to, fullName, ticketReference }, opts) {
+  const safeName = escapeHtml(fullName || 'Resident / Responder');
+  const safeRef = escapeHtml(ticketReference);
+  return sendMail(
+    {
+      to,
+      subject: `GeoSafe Password Assistance Request Received (${ticketReference})`,
+      text: [
+        `Hello ${fullName || 'Resident / Responder'},`,
+        '',
+        `We have received your GeoSafe password assistance request (Reference: ${ticketReference}).`,
+        'An Administrator will review your request and verify your identity before issuing any account reset.',
+        '',
+        'If you did not submit this request, you may ignore this email.',
+        '',
+        'GeoSafe Emergency Operations — Barangay Bayanan',
+      ].join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 560px;">
+          <h2 style="margin: 0 0 12px; font-size: 18px; color: #0f172a;">Password Assistance Request Received</h2>
+          <p>Hello ${safeName},</p>
+          <p>We have received your GeoSafe password assistance request:</p>
+          <p style="padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-family: monospace; font-weight: bold;">
+            Reference: ${safeRef}
+          </p>
+          <p>An Administrator will review your request and verify your identity before issuing any account reset.</p>
+          <p style="font-size: 12px; color: #64748b;">If you did not submit this request, you may safely ignore this email.</p>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
+async function sendPasswordAssistanceApprovedEmail(
+  { to, name, ticketReference, userCode, temporaryPassword },
+  opts
+) {
+  const safeName = escapeHtml(name || 'GeoSafe User');
+  const safeRef = escapeHtml(ticketReference);
+  const safeCode = escapeHtml(userCode || '');
+  const safeTemp = escapeHtml(temporaryPassword);
+
+  return sendMail(
+    {
+      to,
+      subject: `GeoSafe Password Assistance Approved (${ticketReference})`,
+      text: [
+        `Hello ${name || 'GeoSafe User'},`,
+        '',
+        `Your password assistance request (${ticketReference}) has been approved after identity verification.`,
+        userCode ? `Account Code: ${userCode}` : '',
+        `Temporary Password: ${temporaryPassword}`,
+        '',
+        'For your security, you will be required to change this temporary password immediately after signing in.',
+        '',
+        'GeoSafe Emergency Operations — Barangay Bayanan',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 560px;">
+          <h2 style="margin: 0 0 12px; font-size: 18px; color: #0f172a;">Password Assistance Approved</h2>
+          <p>Hello ${safeName},</p>
+          <p>Your password assistance request (<strong>${safeRef}</strong>) has been approved after identity verification.</p>
+          <div style="padding: 12px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; margin: 12px 0;">
+            ${safeCode ? `<div style="font-size: 12px; color: #475569; margin-bottom: 4px;">Account Code: <strong>${safeCode}</strong></div>` : ''}
+            <div style="font-size: 13px; color: #0f172a;">Temporary Password: <code style="font-size: 15px; font-weight: bold; background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">${safeTemp}</code></div>
+          </div>
+          <p><strong>Important:</strong> You will be required to change this temporary password immediately after signing in.</p>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
+async function sendPasswordAssistanceRejectedEmail(
+  { to, name, ticketReference, reason },
+  opts
+) {
+  const safeName = escapeHtml(name || 'GeoSafe User');
+  const safeRef = escapeHtml(ticketReference);
+  const safeReason = escapeHtml(reason || 'Identity could not be verified.');
+
+  return sendMail(
+    {
+      to,
+      subject: `GeoSafe Password Assistance Update (${ticketReference})`,
+      text: [
+        `Hello ${name || 'GeoSafe User'},`,
+        '',
+        `Your GeoSafe password assistance request (${ticketReference}) could not be approved.`,
+        `Reason: ${reason || 'Identity could not be verified.'}`,
+        '',
+        'Please contact Barangay Bayanan Emergency Operations directly if you need further assistance.',
+      ].join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 560px;">
+          <h2 style="margin: 0 0 12px; font-size: 18px; color: #0f172a;">Password Assistance Request Update</h2>
+          <p>Hello ${safeName},</p>
+          <p>Your GeoSafe password assistance request (<strong>${safeRef}</strong>) could not be approved.</p>
+          <p style="padding: 10px 14px; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; color: #9f1239;">
+            <strong>Reason:</strong> ${safeReason}
+          </p>
+          <p style="font-size: 12px; color: #64748b;">Please contact Barangay Bayanan Emergency Operations directly if you need further assistance.</p>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
+module.exports = {
+  GMAIL_SEND_SCOPE,
+  getGmailConfig,
+  isGmailConfigured,
+  createOAuth2Client,
+  buildMimeMessage,
+  sendMail,
+  sendPasswordAssistanceSubmittedEmail,
+  sendPasswordAssistanceApprovedEmail,
+  sendPasswordAssistanceRejectedEmail,
+};

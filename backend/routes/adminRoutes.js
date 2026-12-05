@@ -42,12 +42,6 @@ const {
   generateAdminExport,
 } = require('../controllers/adminExportController');
 const {
-  getPasswordAssistanceTickets,
-  markTicketInReview,
-  approvePasswordAssistanceTicket,
-  rejectPasswordAssistanceTicket,
-} = require('../controllers/passwordAssistanceController');
-const {
   getIncidentCategories,
   createIncidentCategory,
   updateIncidentCategory,
@@ -142,9 +136,6 @@ router.patch('/users/:id/status', updateAdminUserStatus);
 router.post('/users/:id/location-verification', reviewResidentLocationVerification);
 router.get('/users/:id/identity-documents', getUserIdentityDocuments);
 router.get('/users/:id/identity-documents/:type', getUserIdentityDocumentPhoto);
-
-// Historical Password Assistance Tickets (Read-only; replaced by self-service Email OTP)
-router.get('/password-assistance', getPasswordAssistanceTickets);
 
 // 5. Alerts & Notifications (Emergency Broadcasts & Categories)
 router.get('/broadcast-categories', getBroadcastCategories);

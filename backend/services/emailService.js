@@ -307,6 +307,54 @@ async function sendPasswordAssistanceRejectedEmail(
   );
 }
 
+async function sendPasswordResetOtpEmail({ to, name, otp }, opts) {
+  const safeName = escapeHtml(name || 'GeoSafe User');
+  const safeOtp = escapeHtml(otp);
+
+  return sendMail(
+    {
+      to,
+      subject: 'GeoSafe Password Reset Verification Code',
+      text: [
+        `Hello ${name || 'GeoSafe User'},`,
+        '',
+        'We received a request to reset your GeoSafe account password.',
+        `Your 6-digit verification code is: ${otp}`,
+        '',
+        'This code expires in 5 minutes.',
+        'Do not share this code with anyone. GeoSafe staff will never ask you for this code.',
+        '',
+        'If you did not request a password reset, you may safely ignore this email.',
+        '',
+        'GeoSafe Emergency Operations — Barangay Bayanan',
+      ].join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 560px;">
+          <div style="background: #0B203B; color: #ffffff; padding: 14px 18px; border-radius: 8px 8px 0 0;">
+            <strong style="font-size: 15px;">GeoSafe — Barangay Bayanan</strong>
+          </div>
+          <div style="padding: 20px 18px; border: 1px solid #cbd5e1; border-top: none; border-radius: 0 0 8px 8px;">
+            <h2 style="margin: 0 0 12px; font-size: 18px; color: #0f172a;">Password Reset Verification Code</h2>
+            <p>Hello ${safeName},</p>
+            <p>We received a request to reset your GeoSafe account password. Enter the verification code below:</p>
+            <div style="margin: 16px 0; padding: 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center;">
+              <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #0B203B;">${safeOtp}</span>
+            </div>
+            <p style="font-size: 13px; color: #0f172a;"><strong>This code expires in 5 minutes.</strong></p>
+            <p style="font-size: 12px; color: #9f1239; background: #fff1f2; border: 1px solid #fecdd3; padding: 8px 12px; border-radius: 6px;">
+              <strong>Security Warning:</strong> Never share this code with anyone. GeoSafe administrators and responders will never ask for your OTP.
+            </p>
+            <p style="font-size: 12px; color: #64748b; margin-top: 12px;">
+              If you did not request a password reset, you may safely ignore this email.
+            </p>
+          </div>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
 module.exports = {
   GMAIL_SEND_SCOPE,
   getGmailConfig,
@@ -314,6 +362,7 @@ module.exports = {
   createOAuth2Client,
   buildMimeMessage,
   sendMail,
+  sendPasswordResetOtpEmail,
   sendPasswordAssistanceSubmittedEmail,
   sendPasswordAssistanceApprovedEmail,
   sendPasswordAssistanceRejectedEmail,

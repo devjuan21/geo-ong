@@ -251,9 +251,9 @@ function buildCategoryDistributionFromRows(rows, dbCategories = []) {
   const activeDb = (dbCategories || []).filter((c) => c.is_active !== false);
   const baseList = activeDb.length > 0
     ? activeDb.map((c, idx) => ({
-        name: String(c.name || '').trim(),
-        color: CANONICAL_COLOR_BY_NAME.get(String(c.name || '').trim().toLowerCase()) || CATEGORY_COLOR_PALETTE[idx % CATEGORY_COLOR_PALETTE.length],
-      }))
+      name: String(c.name || '').trim(),
+      color: CANONICAL_COLOR_BY_NAME.get(String(c.name || '').trim().toLowerCase()) || CATEGORY_COLOR_PALETTE[idx % CATEGORY_COLOR_PALETTE.length],
+    }))
     : CANONICAL_DISASTER_CATEGORIES;
 
   const exactLookup = new Map(baseList.map((c) => [c.name.toLowerCase(), c.name]));

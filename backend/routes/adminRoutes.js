@@ -143,11 +143,8 @@ router.post('/users/:id/location-verification', reviewResidentLocationVerificati
 router.get('/users/:id/identity-documents', getUserIdentityDocuments);
 router.get('/users/:id/identity-documents/:type', getUserIdentityDocumentPhoto);
 
-// Password Assistance Tickets (Admin-only)
+// Historical Password Assistance Tickets (Read-only; replaced by self-service Email OTP)
 router.get('/password-assistance', getPasswordAssistanceTickets);
-router.post('/password-assistance/:id/review', markTicketInReview);
-router.post('/password-assistance/:id/approve', approvePasswordAssistanceTicket);
-router.post('/password-assistance/:id/reject', rejectPasswordAssistanceTicket);
 
 // 5. Alerts & Notifications (Emergency Broadcasts & Categories)
 router.get('/broadcast-categories', getBroadcastCategories);

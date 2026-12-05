@@ -135,19 +135,38 @@ function setupForgotPasswordHandler() {
 
   const closeBtn = document.getElementById('fp-close-btn');
   const doneBtn = document.getElementById('fp-done-btn');
-  const errBox = document.getElementById('pa-error-box');
-  const ticketForm = document.getElementById('pa-ticket-form');
-  const successStep = document.getElementById('pa-step-success');
-  const fullNameInput = document.getElementById('pa-full-name');
-  const emailInput = document.getElementById('pa-email');
-  const mobileInput = document.getElementById('pa-mobile');
-  const roleSelect = document.getElementById('pa-role');
-  const descInput = document.getElementById('pa-description');
-  const submitBtn = document.getElementById('pa-submit-btn');
-  const submitBtnText = document.getElementById('pa-submit-btn-text');
-  const ticketRefEl = document.getElementById('pa-ticket-ref');
+  const subtitleEl = document.getElementById('fp-step-subtitle');
+  const errBox = document.getElementById('fp-error-box');
+  const infoBox = document.getElementById('fp-info-box');
 
-  let isSubmittingTicket = false;
+  const step1Form = document.getElementById('fp-step1-form');
+  const step2Form = document.getElementById('fp-step2-form');
+  const step3Form = document.getElementById('fp-step3-form');
+  const step4Success = document.getElementById('fp-step4-success');
+
+  const emailInput = document.getElementById('fp-email');
+  const sendOtpBtn = document.getElementById('fp-send-otp-btn');
+  const sendOtpBtnText = document.getElementById('fp-send-otp-btn-text');
+
+  const maskedEmailEl = document.getElementById('fp-masked-email');
+  const otpDigits = Array.from(document.querySelectorAll('.fp-otp-digit'));
+  const attemptsNotice = document.getElementById('fp-attempts-notice');
+  const verifyOtpBtn = document.getElementById('fp-verify-otp-btn');
+  const verifyOtpBtnText = document.getElementById('fp-verify-otp-btn-text');
+  const resendOtpBtn = document.getElementById('fp-resend-otp-btn');
+  const changeEmailBtn = document.getElementById('fp-change-email-btn');
+
+  const newPwInput = document.getElementById('fp-new-password');
+  const confirmPwInput = document.getElementById('fp-confirm-password');
+  const toggleNewPwBtn = document.getElementById('fp-toggle-new-pw');
+  const toggleConfirmPwBtn = document.getElementById('fp-toggle-confirm-pw');
+  const resetPwBtn = document.getElementById('fp-reset-password-btn');
+  const resetPwBtnText = document.getElementById('fp-reset-password-btn-text');
+
+  let activeEmail = '';
+  let resetAuthorizationToken = '';
+  let cooldownTimer = null;
+  let cooldownRemaining = 0;
 
   const showError = (msg) => {
     if (!errBox) return;
@@ -160,22 +179,103 @@ function setupForgotPasswordHandler() {
     }
   };
 
-  const openModal = () => {
-    showError(null);
-    if (ticketForm) {
-      ticketForm.reset();
-      ticketForm.classList.remove('hidden');
+  const showInfo = (msg) => {
+    if (!infoBox) return;
+    if (!msg) {
+      infoBox.textContent = '';
+      infoBox.classList.add('hidden');
+    } else {
+      infoBox.textContent = msg;
+      infoBox.classList.remove('hidden');
     }
-    if (successStep) successStep.classList.add('hidden');
+  };
+
+  const showAttempts = (remaining) => {
+    if (!attemptsNotice) return;
+    if (remaining === null || remaining === undefined) {
+      attemptsNotice.textContent = '';
+      attemptsNotice.classList.add('hidden');
+    } else {
+      attemptsNotice.textContent =
+        remaining === 0
+          ? 'No attempts remaining. Please request a new verification code.'
+          : `${remaining} verification attempt${remaining === 1 ? '' : 's'} remaining.`;
+      attemptsNotice.classList.remove('hidden');
+    }
+  };
+
+  const stopCooldown = () => {
+    if (cooldownTimer) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+  };
+
+  const startCooldown = (seconds = 60) => {
+    stopCooldown();
+    cooldownRemaining = Math.max(0, Number(seconds) || 0);
+    const updateBtn = () => {
+      if (!resendOtpBtn) return;
+      if (cooldownRemaining > 0) {
+        resendOtpBtn.disabled = true;
+        resendOtpBtn.textContent = `Resend OTP (${cooldownRemaining}s)`;
+      } else {
+        resendOtpBtn.disabled = false;
+        resendOtpBtn.textContent = 'Resend OTP';
+      }
+    };
+    updateBtn();
+    if (cooldownRemaining > 0) {
+      cooldownTimer = setInterval(() => {
+        cooldownRemaining -= 1;
+        updateBtn();
+        if (cooldownRemaining <= 0) stopCooldown();
+      }, 1000);
+    }
+  };
+
+  const clearOtpDigits = () => {
+    otpDigits.forEach((inp) => {
+      inp.value = '';
+    });
+  };
+
+  const setStep = (step) => {
+    showError(null);
+    if (step !== 2) showInfo(null);
+    step1Form?.classList.toggle('hidden', step !== 1);
+    step2Form?.classList.toggle('hidden', step !== 2);
+    step3Form?.classList.toggle('hidden', step !== 3);
+    step4Success?.classList.toggle('hidden', step !== 4);
+
+    const subtitles = {
+      1: 'Step 1 of 4 — Enter Registered Email',
+      2: 'Step 2 of 4 — Verify 6-Digit OTP',
+      3: 'Step 3 of 4 — Create New Password',
+      4: 'Step 4 of 4 — Password Updated',
+    };
+    if (subtitleEl) subtitleEl.textContent = subtitles[step] || '';
+  };
+
+  const openModal = () => {
+    activeEmail = '';
+    resetAuthorizationToken = '';
+    stopCooldown();
+    clearOtpDigits();
+    showAttempts(null);
+    if (step1Form) step1Form.reset();
+    if (step3Form) step3Form.reset();
+    setStep(1);
     const loginEmail = document.getElementById('login-email');
     if (emailInput && loginEmail && loginEmail.value.trim()) {
       emailInput.value = loginEmail.value.trim();
     }
     modal.classList.remove('hidden');
-    if (fullNameInput) fullNameInput.focus();
+    if (emailInput) emailInput.focus();
   };
 
   const closeModal = () => {
+    stopCooldown();
     modal.classList.add('hidden');
   };
 
@@ -184,61 +284,234 @@ function setupForgotPasswordHandler() {
     openModal();
   });
   if (closeBtn) closeBtn.addEventListener('click', closeModal);
-  if (doneBtn) doneBtn.addEventListener('click', closeModal);
+  if (doneBtn) {
+    doneBtn.addEventListener('click', () => {
+      const loginEmail = document.getElementById('login-email');
+      const loginPw = document.getElementById('login-password');
+      if (loginEmail && activeEmail) loginEmail.value = activeEmail;
+      closeModal();
+      if (loginPw) loginPw.focus();
+    });
+  }
 
-  if (ticketForm) {
-    ticketForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (isSubmittingTicket) return;
-      showError(null);
-
-      const fullName = String(fullNameInput ? fullNameInput.value : '').trim();
-      const email = String(emailInput ? emailInput.value : '').trim().toLowerCase();
-      const mobileNumber = String(mobileInput ? mobileInput.value : '').trim();
-      const accountRole = String(roleSelect ? roleSelect.value : 'resident').trim().toLowerCase();
-      const description = String(descInput ? descInput.value : '').trim();
-
-      if (fullName.length < 2) {
-        showError('Please enter your full name (at least 2 characters).');
+  // OTP 6-box auto-advance, backspace, and paste
+  otpDigits.forEach((inp, idx) => {
+    inp.addEventListener('input', () => {
+      const digits = inp.value.replace(/\D/g, '');
+      if (digits.length > 1) {
+        digits.slice(0, 6).split('').forEach((ch, i) => {
+          if (otpDigits[i]) otpDigits[i].value = ch;
+        });
+        const nextIdx = Math.min(digits.length, 5);
+        otpDigits[nextIdx]?.focus();
         return;
       }
+      inp.value = digits;
+      if (digits && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1]?.focus();
+      }
+    });
+
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !inp.value && idx > 0) {
+        otpDigits[idx - 1]?.focus();
+      } else if (e.key === 'ArrowLeft' && idx > 0) {
+        otpDigits[idx - 1]?.focus();
+      } else if (e.key === 'ArrowRight' && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1]?.focus();
+      }
+    });
+
+    inp.addEventListener('paste', (e) => {
+      const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const digits = pasted.replace(/\D/g, '').slice(0, 6);
+      if (!digits) return;
+      e.preventDefault();
+      otpDigits.forEach((box, i) => {
+        box.value = digits[i] || '';
+      });
+      const focusIdx = Math.min(digits.length, 5);
+      otpDigits[focusIdx]?.focus();
+    });
+  });
+
+  // Password visibility toggles
+  const bindToggle = (btn, input) => {
+    if (!btn || !input) return;
+    btn.addEventListener('click', () => {
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? 'Hide' : 'Show';
+    });
+  };
+  bindToggle(toggleNewPwBtn, newPwInput);
+  bindToggle(toggleConfirmPwBtn, confirmPwInput);
+
+  async function requestOtpForEmail(email) {
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || 'Unable to send verification code.');
+      err.retryAfterSeconds = data.retryAfterSeconds;
+      throw err;
+    }
+    return data;
+  }
+
+  // Step 1 submit
+  if (step1Form) {
+    step1Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(null);
+      const email = String(emailInput ? emailInput.value : '').trim().toLowerCase();
       if (!isValidEmail(email)) {
         showError('Please enter a valid registered email address.');
         return;
       }
-      if (!/^[0-9+\-\s()]{7,30}$/.test(mobileNumber)) {
-        showError('Please enter a valid mobile number (7 to 30 digits).');
-        return;
-      }
-      if (description.length < 10) {
-        showError('Please describe your issue (at least 10 characters). Do not include your password.');
-        return;
-      }
 
-      isSubmittingTicket = true;
-      if (submitBtn) submitBtn.disabled = true;
-      if (submitBtnText) submitBtnText.textContent = 'Submitting...';
-
+      if (sendOtpBtn) sendOtpBtn.disabled = true;
+      if (sendOtpBtnText) sendOtpBtnText.textContent = 'Sending OTP...';
       try {
-        const res = await fetch('/api/auth/password-assistance', {
+        const data = await requestOtpForEmail(email);
+        activeEmail = email;
+        if (maskedEmailEl) maskedEmailEl.textContent = email;
+        clearOtpDigits();
+        showAttempts(null);
+        setStep(2);
+        showInfo(data.message || 'If an active GeoSafe account is registered with that email, a 6-digit verification code has been sent.');
+        startCooldown(data.cooldownSeconds || 60);
+        otpDigits[0]?.focus();
+      } catch (err) {
+        if (err.retryAfterSeconds) {
+          activeEmail = email;
+          if (maskedEmailEl) maskedEmailEl.textContent = email;
+          setStep(2);
+          startCooldown(err.retryAfterSeconds);
+        }
+        showError(err.message || 'Unable to send verification code.');
+      } finally {
+        if (sendOtpBtn) sendOtpBtn.disabled = false;
+        if (sendOtpBtnText) sendOtpBtnText.textContent = 'Send OTP';
+      }
+    });
+  }
+
+  if (changeEmailBtn) {
+    changeEmailBtn.addEventListener('click', () => {
+      stopCooldown();
+      showAttempts(null);
+      setStep(1);
+      emailInput?.focus();
+    });
+  }
+
+  if (resendOtpBtn) {
+    resendOtpBtn.addEventListener('click', async () => {
+      if (!activeEmail || resendOtpBtn.disabled) return;
+      showError(null);
+      resendOtpBtn.disabled = true;
+      resendOtpBtn.textContent = 'Sending...';
+      try {
+        const data = await requestOtpForEmail(activeEmail);
+        clearOtpDigits();
+        showAttempts(null);
+        showInfo(data.message || 'A new 6-digit verification code has been sent if the account is active.');
+        startCooldown(data.cooldownSeconds || 60);
+        otpDigits[0]?.focus();
+      } catch (err) {
+        showError(err.message || 'Unable to resend verification code.');
+        startCooldown(err.retryAfterSeconds || 0);
+      }
+    });
+  }
+
+  // Step 2 submit: Verify OTP
+  if (step2Form) {
+    step2Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(null);
+      const otp = otpDigits.map((d) => d.value.trim()).join('');
+      if (!/^\d{6}$/.test(otp)) {
+        showError('Please enter the complete 6-digit verification code.');
+        return;
+      }
+
+      if (verifyOtpBtn) verifyOtpBtn.disabled = true;
+      if (verifyOtpBtnText) verifyOtpBtnText.textContent = 'Verifying...';
+      try {
+        const res = await fetch('/api/auth/verify-reset-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ fullName, email, mobileNumber, accountRole, description }),
+          body: JSON.stringify({ email: activeEmail, otp }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          showError(data.error || 'Unable to submit password assistance request.');
+          if (typeof data.remainingAttempts === 'number') {
+            showAttempts(data.remainingAttempts);
+          }
+          showError(data.error || 'Invalid or expired verification code.');
           return;
         }
-        if (ticketRefEl) ticketRefEl.textContent = data.ticketReference || 'Submitted';
-        if (ticketForm) ticketForm.classList.add('hidden');
-        if (successStep) successStep.classList.remove('hidden');
+        resetAuthorizationToken = data.resetAuthorizationToken || '';
+        stopCooldown();
+        showAttempts(null);
+        setStep(3);
+        newPwInput?.focus();
       } catch (_) {
         showError('Network error contacting GeoSafe server. Please try again.');
       } finally {
-        isSubmittingTicket = false;
-        if (submitBtn) submitBtn.disabled = false;
-        if (submitBtnText) submitBtnText.textContent = 'Submit Assistance Request';
+        if (verifyOtpBtn) verifyOtpBtn.disabled = false;
+        if (verifyOtpBtnText) verifyOtpBtnText.textContent = 'Verify Code';
+      }
+    });
+  }
+
+  // Step 3 submit: Reset Password
+  if (step3Form) {
+    step3Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(null);
+      const newPassword = String(newPwInput ? newPwInput.value : '');
+      const confirmPassword = String(confirmPwInput ? confirmPwInput.value : '');
+
+      if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+        showError('Password must be at least 8 characters and include uppercase, lowercase, and a number.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        showError('New password and confirmation do not match.');
+        return;
+      }
+
+      if (resetPwBtn) resetPwBtn.disabled = true;
+      if (resetPwBtnText) resetPwBtnText.textContent = 'Updating Password...';
+      try {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            email: activeEmail,
+            resetAuthorizationToken,
+            newPassword,
+            confirmPassword,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showError(data.error || 'Unable to reset password.');
+          return;
+        }
+        resetAuthorizationToken = '';
+        setStep(4);
+      } catch (_) {
+        showError('Network error contacting GeoSafe server. Please try again.');
+      } finally {
+        if (resetPwBtn) resetPwBtn.disabled = false;
+        if (resetPwBtnText) resetPwBtnText.textContent = 'Reset Password';
       }
     });
   }

@@ -304,7 +304,7 @@ router.get('/dashboard/summary', requireRole('resident', 'admin'), async (req, r
 router.get('/reports/public', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      "SELECT id, reference_number, incident_type, title, description, latitude, longitude, address, status, created_at FROM reports WHERE is_public = TRUE AND status IN ('verified', 'dispatched', 'responding', 'on_site', 'in_progress') ORDER BY created_at DESC LIMIT 50"
+      "SELECT id, reference_number, incident_type, title, description, latitude, longitude, address, status, created_at FROM reports WHERE is_public = TRUE AND source_rescue_id IS NULL AND status IN ('verified', 'dispatched', 'responding', 'on_site', 'in_progress') ORDER BY created_at DESC LIMIT 50"
     );
     return res.json(rows.map((r) => formatReportForPortal(r)));
   } catch (err) {
@@ -2925,7 +2925,7 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
       );
       if (action === 'verify' && req.user.role !== 'admin' && !isOnScene) {
         await conn.rollback();
-        return res.status(409).json({ error: 'Please arrive On Scene before verifying and publishing a public hazard awareness incident.' });
+        return res.status(409).json({ error: 'Please arrive On Scene before verifying this rescue request.' });
       }
 
       if (String(rescueRow.status || '') === 'Cancelled') {
@@ -2940,27 +2940,8 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
       const refCode = rescueRow.reference_number || `RES-${rescueRow.id}`;
       let nextRescueStatus = rescueRow.status;
       const nextIsPublic = false;
-      let linkedPublicReport = null;
 
       if (action === 'verify') {
-        const rawHazard = String((req.body && req.body.hazardType) || '').trim().toLowerCase();
-        const emLower = String(rescueRow.emergency_type || '').toLowerCase();
-        let resolvedHazard = '';
-        if (rawHazard === 'fire' || rawHazard === 'fire incident') resolvedHazard = 'Fire';
-        else if (rawHazard === 'flood' || rawHazard === 'flood incident') resolvedHazard = 'Flood';
-        else if (emLower.includes('fire')) resolvedHazard = 'Fire';
-        else if (emLower.includes('flood')) resolvedHazard = 'Flood';
-
-        if (!resolvedHazard) {
-          await conn.rollback();
-          return res.status(400).json({ error: 'Please select the verified hazard type (Fire or Flood).' });
-        }
-
-        const publicIncidentType = resolvedHazard === 'Fire' ? 'Fire Incident' : 'Flood Incident';
-        const safeAddress = rescueRow.address || 'Barangay Bayanan, Muntinlupa City';
-        const publicTitle = `${publicIncidentType} — ${safeAddress}`;
-        const publicDescription = `Verified ${resolvedHazard.toLowerCase()} hazard reported in ${safeAddress}. Emergency responders on scene.`;
-
         await conn.query(
           `UPDATE rescue_requests
            SET verified_by = ?,
@@ -2971,7 +2952,7 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
           [req.user.id, rescueRow.id]
         );
 
-        const verifyNote = reason || `${req.user.name || 'Responder'} verified the ${resolvedHazard.toLowerCase()} rescue situation on scene.`;
+        const verifyNote = reason || `${req.user.name || 'Responder'} verified the rescue situation on scene (kept private).`;
         await conn.query(
           `INSERT INTO rescue_updates (rescue_id, responder_user_id, status_update, work_notes, is_internal_only)
            VALUES (?, ?, 'On Scene', ?, FALSE)`,
@@ -2982,87 +2963,6 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
            VALUES (?, ?, ?, ?, ?)`,
           [rescueRow.id, rescueRow.status, rescueRow.status, req.user.id, verifyNote]
         );
-
-        const [existingLinked] = await conn.query(
-          `SELECT * FROM reports WHERE source_rescue_id = ? LIMIT 1 FOR UPDATE`,
-          [rescueRow.id]
-        );
-
-        if (existingLinked.length > 0) {
-          await conn.query(
-            `UPDATE reports
-             SET incident_type = ?,
-                 title = ?,
-                 description = ?,
-                 latitude = ?,
-                 longitude = ?,
-                 address = ?,
-                 status = CASE WHEN status = 'pending' THEN 'verified' ELSE status END,
-                 is_public = TRUE,
-                 verified_by = ?,
-                 verified_at = COALESCE(verified_at, CURRENT_TIMESTAMP),
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ?`,
-            [
-              publicIncidentType,
-              publicTitle,
-              publicDescription,
-              rescueRow.latitude,
-              rescueRow.longitude,
-              safeAddress,
-              req.user.id,
-              existingLinked[0].id,
-            ]
-          );
-          const [refreshedLinked] = await conn.query(`SELECT * FROM reports WHERE id = ? LIMIT 1`, [existingLinked[0].id]);
-          linkedPublicReport = refreshedLinked[0];
-        } else {
-          const year = new Date().getFullYear();
-          const tempIncRef = `INC-TMP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-          const [incIns] = await conn.query(
-            `INSERT INTO reports (
-               reference_number, user_id, incident_type, title, description,
-               latitude, longitude, address, status, is_public, assigned_to,
-               verified_by, verified_at, source_rescue_id
-             )
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'verified', TRUE, NULL, ?, CURRENT_TIMESTAMP, ?)`,
-            [
-              tempIncRef,
-              rescueRow.user_id,
-              publicIncidentType,
-              publicTitle,
-              publicDescription,
-              rescueRow.latitude,
-              rescueRow.longitude,
-              safeAddress,
-              req.user.id,
-              rescueRow.id,
-            ]
-          );
-          const finalIncRef = `INC-${year}-${String(incIns.insertId).padStart(6, '0')}`;
-          await conn.query(`UPDATE reports SET reference_number = ? WHERE id = ?`, [finalIncRef, incIns.insertId]);
-
-          await conn.query(
-            `INSERT INTO incident_status_history (incident_id, old_status, new_status, changed_by, remarks)
-             VALUES (?, NULL, 'verified', ?, ?)`,
-            [incIns.insertId, req.user.id, `Linked public ${publicIncidentType} published from verified rescue ${refCode}`]
-          );
-
-          await conn.query(
-            `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, new_values, ip_address, user_agent)
-             VALUES (?, 'LINKED_PUBLIC_HAZARD_PUBLISHED', 'reports', ?, ?, ?, ?)`,
-            [
-              req.user.id,
-              incIns.insertId,
-              JSON.stringify({ source_rescue_id: rescueRow.id, incident_type: publicIncidentType, is_public: true }),
-              req.ip || null,
-              req.headers['user-agent'] || null,
-            ]
-          );
-
-          const [createdLinked] = await conn.query(`SELECT * FROM reports WHERE id = ? LIMIT 1`, [incIns.insertId]);
-          linkedPublicReport = createdLinked[0];
-        }
       } else {
         nextRescueStatus = 'Cancelled';
         await conn.query(
@@ -3157,20 +3057,11 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
         updatedBy: req.user.name || 'Responder',
       });
 
-      if (linkedPublicReport) {
-        emitPublicVerifiedReport(linkedPublicReport);
-      }
-
       return res.json({
         message: action === 'verify'
-          ? 'Rescue situation verified and linked public hazard incident published.'
+          ? 'Rescue situation verified and kept private.'
           : 'Rescue request rejected and kept private.',
-        linkedPublicIncident: linkedPublicReport ? {
-          id: linkedPublicReport.id,
-          referenceNumber: linkedPublicReport.reference_number,
-          incidentType: linkedPublicReport.incident_type,
-          isPublic: true,
-        } : null,
+        linkedPublicIncident: null,
         rescue: {
           id: rescueRow.id,
           referenceNumber: refCode,

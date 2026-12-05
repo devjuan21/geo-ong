@@ -240,14 +240,14 @@
             </p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
             <!-- Slot 1: Barangay Address ID -->
-            <div class="rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold text-[#0F172A]">1. Barangay Address ID <span class="text-[#DC2626]">*</span></span>
-                <span id="reg-id-status" class="text-[10px] font-semibold text-[#64748B]">Required</span>
+            <div class="h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
+              <div class="flex items-start justify-between gap-2 min-h-[2rem]">
+                <span class="text-[11px] leading-tight font-semibold text-[#0F172A]">1. Barangay Address ID <span class="text-[#DC2626]">*</span></span>
+                <span id="reg-id-status" class="shrink-0 whitespace-nowrap text-[10px] leading-tight font-semibold text-[#64748B]">Required</span>
               </div>
-              <div class="relative aspect-[4/3] w-full overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
+              <div class="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
                 <div id="reg-id-placeholder" class="px-3 text-center text-[11px] text-[#CBD5E1]">
                   Camera not started
                 </div>
@@ -255,7 +255,7 @@
                 <img id="reg-id-preview" alt="Captured Barangay Address ID" class="hidden w-full h-full object-cover">
                 <canvas id="reg-id-canvas" class="hidden"></canvas>
               </div>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="mt-auto flex flex-wrap gap-1.5">
                 <button type="button" id="reg-id-start-btn"
                   class="flex-1 h-8 px-2.5 rounded border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[11px] font-semibold text-[#0F172A] transition-colors">
                   Open Camera
@@ -276,12 +276,12 @@
             </div>
 
             <!-- Slot 2: Selfie Holding the Same ID -->
-            <div class="rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold text-[#0F172A]">2. Selfie Holding ID <span class="text-[#DC2626]">*</span></span>
-                <span id="reg-selfie-status" class="text-[10px] font-semibold text-[#64748B]">Required</span>
+            <div class="h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
+              <div class="flex items-start justify-between gap-2 min-h-[2rem]">
+                <span class="text-[11px] leading-tight font-semibold text-[#0F172A]">2. Selfie Holding ID <span class="text-[#DC2626]">*</span></span>
+                <span id="reg-selfie-status" class="shrink-0 whitespace-nowrap text-[10px] leading-tight font-semibold text-[#64748B]">Required</span>
               </div>
-              <div class="relative aspect-[4/3] w-full overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
+              <div class="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
                 <div id="reg-selfie-placeholder" class="px-3 text-center text-[11px] text-[#CBD5E1]">
                   Camera not started
                 </div>
@@ -289,7 +289,7 @@
                 <img id="reg-selfie-preview" alt="Captured Selfie Holding ID" class="hidden w-full h-full object-cover">
                 <canvas id="reg-selfie-canvas" class="hidden"></canvas>
               </div>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="mt-auto flex flex-wrap gap-1.5">
                 <button type="button" id="reg-selfie-start-btn"
                   class="flex-1 h-8 px-2.5 rounded border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[11px] font-semibold text-[#0F172A] transition-colors">
                   Open Camera

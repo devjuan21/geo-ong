@@ -19,6 +19,11 @@ let userGpsMarker = null;
 let userAccuracyCircle = null;
 let routePolyline = null;
 let markerLayerGroup = null;
+let peerResponderLiveLayer = null;
+const peerResponderLiveMarkers = new Map();
+const peerResponderLiveData = new Map();
+let peerResponderStalenessTimer = null;
+let currentResponderUserId = null;
 
 let allMapData = {
   assignments: [],
@@ -42,15 +47,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     GeoSafeResponderUI.renderUnauthorizedScreen(mainEl);
     return;
   }
+  const currentUser = window.geoSafeStore && window.geoSafeStore.getCurrentUser ? window.geoSafeStore.getCurrentUser() : null;
+  currentResponderUserId = Number((auth.profile && auth.profile.userId) || (currentUser && currentUser.id) || 0) || null;
 
   // Initialize Map
   initResponderMap();
 
-  // Load Map Data from Store
-  await loadMapData();
+  // Load Map Data & Peer Responder Locations from Store
+  await Promise.all([loadMapData(), loadPeerResponderLocations()]);
 
   // Start automatic 10-second live GPS tracking & authorized backend location sync
   startResponderLiveGps();
+
+  if (!peerResponderStalenessTimer) {
+    peerResponderStalenessTimer = setInterval(refreshPeerResponderStaleness, 15000);
+  }
 
   const MAP_REALTIME_EVENTS = new Set([
     'new-rescue-request',
@@ -62,12 +73,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     'new-report',
     'public-report-verified',
     'report-verification-result',
+    'responder:location-updated',
+    'responder:location-offline',
     'reconnect-sync',
   ]);
 
   window.addEventListener('geosafe:realtime-update', (ev) => {
     const detail = (ev && ev.detail) || {};
     if (!MAP_REALTIME_EVENTS.has(detail.event)) return;
+    if (detail.event === 'responder:location-updated') {
+      upsertPeerResponderLocationMarker(detail.data || detail.payload);
+      return;
+    }
+    if (detail.event === 'responder:location-offline') {
+      const p = detail.data || detail.payload || {};
+      removePeerResponderLocationMarker(p.userId);
+      return;
+    }
+    if (detail.event === 'reconnect-sync') {
+      loadPeerResponderLocations();
+    }
     const payload = detail.data || detail.payload || {};
     const st = String(payload.status || '').toLowerCase();
     const isTerminal = ['completed', 'resolved', 'cancelled', 'false_alarm', 'dismissed'].includes(st) ||
@@ -103,6 +128,7 @@ function initResponderMap() {
     });
 
     markerLayerGroup = L.layerGroup().addTo(respMap);
+    peerResponderLiveLayer = L.layerGroup().addTo(respMap);
 
     const refreshSize = () => {
       if (respMap) {
@@ -340,6 +366,142 @@ function renderMapMarkers() {
 let responderLiveGpsTracker = null;
 let hasCenteredResponderGps = false;
 let lastResponderSyncSentAt = 0;
+
+function escapePeerHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getPeerResponderInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return 'R';
+}
+
+function createPeerResponderLiveIcon(isStale, name = '') {
+  const initials = escapePeerHtml(getPeerResponderInitials(name));
+  return L.divIcon({
+    className: 'geosafe-peer-responder-live',
+    html: `
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;width:32px;height:32px;">
+        <span class="${isStale ? '' : 'animate-ping'}" style="position:absolute;width:28px;height:28px;border-radius:9999px;background:${isStale ? 'rgba(217,119,6,0.28)' : 'rgba(37,99,235,0.32)'};"></span>
+        <div style="width:24px;height:24px;border-radius:9999px;background:${isStale ? '#D97706' : '#1D4ED8'};border:2.5px solid #FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#FFFFFF;font-size:9px;font-weight:800;letter-spacing:-0.02em;">${initials}</div>
+      </div>
+    `,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16]
+  });
+}
+
+function buildPeerResponderPopupHtml(entry, isStale) {
+  const timeStr = entry.updatedAt ? new Date(entry.updatedAt).toLocaleTimeString() : 'Unknown';
+  const accText = Number.isFinite(Number(entry.accuracy)) && entry.accuracy > 0 ? ` • ±${Math.round(entry.accuracy)}m` : '';
+  const statusBadge = isStale
+    ? '<span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#FFF9E8;color:#8A6800;border:1px solid #FFE872;font-size:10px;font-weight:700;">Stale</span>'
+    : '<span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;font-size:10px;font-weight:700;">Live</span>';
+  return `
+    <div class="text-xs p-1 space-y-0.5 min-w-[210px]">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <strong class="text-[#202020]">${escapePeerHtml(entry.name || 'Responder')}</strong>
+        ${statusBadge}
+      </div>
+      <span class="block font-mono text-[10px] font-semibold text-[#8A6800]">ID: ${escapePeerHtml(entry.responderId || entry.badgeNumber || `RSP-${entry.userId}`)}</span>
+      <span class="block text-[10px] text-[#555555]">Org: ${escapePeerHtml(entry.organization || 'Emergency Operations')}</span>
+      <span class="block text-[10px] text-[#555555]">Unit: ${escapePeerHtml(entry.assignedUnit || 'Response Unit')}${entry.callsign ? ` (${escapePeerHtml(entry.callsign)})` : ''}</span>
+      <span class="block text-[10px] text-[#777777]">Availability: <strong>${escapePeerHtml(entry.availabilityStatus || 'On Duty')}</strong>${accText}</span>
+      <span class="block font-mono text-[10px] text-[#555555]">${Number(entry.lat).toFixed(5)}, ${Number(entry.lng).toFixed(5)}</span>
+      <span class="block text-[10px] text-[#777777]">Last GPS: ${escapePeerHtml(timeStr)}</span>
+    </div>
+  `;
+}
+
+function upsertPeerResponderLocationMarker(entry) {
+  if (!respMap || !peerResponderLiveLayer || !entry || !entry.userId) return;
+  const uid = Number(entry.userId);
+  if (currentResponderUserId && uid === currentResponderUserId) return;
+
+  const lat = Number(entry.lat);
+  const lng = Number(entry.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+
+  const updatedMs = entry.updatedAt ? new Date(entry.updatedAt).getTime() : Date.now();
+  const prev = peerResponderLiveData.get(uid);
+  if (prev && prev.updatedAtMs && updatedMs < prev.updatedAtMs) return;
+
+  const isStale = Boolean(entry.isStale) || (Date.now() - updatedMs > 45000);
+  const stored = { ...entry, userId: uid, lat, lng, updatedAtMs: updatedMs, isStale };
+  peerResponderLiveData.set(uid, stored);
+
+  const popupHtml = buildPeerResponderPopupHtml(stored, isStale);
+  const tooltipText = `${stored.name || 'Responder'} (${stored.availabilityStatus || 'On Duty'}${isStale ? ' • Stale' : ' • Live'})`;
+  const existing = peerResponderLiveMarkers.get(uid);
+  if (!existing) {
+    const marker = L.marker([lat, lng], {
+      icon: createPeerResponderLiveIcon(isStale, stored.name),
+      zIndexOffset: isStale ? 840 : 860
+    }).addTo(peerResponderLiveLayer);
+    marker.bindTooltip(escapePeerHtml(tooltipText), { direction: 'top' });
+    marker.bindPopup(popupHtml);
+    peerResponderLiveMarkers.set(uid, marker);
+  } else {
+    existing.setLatLng([lat, lng]);
+    existing.setIcon(createPeerResponderLiveIcon(isStale, stored.name));
+    existing.setZIndexOffset(isStale ? 840 : 860);
+    existing.setTooltipContent(escapePeerHtml(tooltipText));
+    existing.setPopupContent(popupHtml);
+  }
+}
+
+function removePeerResponderLocationMarker(userId) {
+  const uid = Number(userId);
+  if (!Number.isInteger(uid)) return;
+  const marker = peerResponderLiveMarkers.get(uid);
+  if (marker && peerResponderLiveLayer) {
+    try { peerResponderLiveLayer.removeLayer(marker); } catch (_) { }
+  }
+  peerResponderLiveMarkers.delete(uid);
+  peerResponderLiveData.delete(uid);
+}
+
+function refreshPeerResponderStaleness() {
+  const now = Date.now();
+  peerResponderLiveData.forEach((entry, uid) => {
+    const staleNow = Boolean(entry.isStale) || (now - (entry.updatedAtMs || now) > 45000);
+    if (staleNow !== entry.lastRenderedStale) {
+      entry.lastRenderedStale = staleNow;
+      const marker = peerResponderLiveMarkers.get(uid);
+      if (marker) {
+        marker.setIcon(createPeerResponderLiveIcon(staleNow, entry.name));
+        marker.setPopupContent(buildPeerResponderPopupHtml(entry, staleNow));
+      }
+    }
+  });
+}
+
+async function loadPeerResponderLocations() {
+  if (!respMap || !peerResponderLiveLayer || !window.geoSafeStore) return;
+  try {
+    const data = await window.geoSafeStore.request('/responders/live-locations', { method: 'GET' });
+    const list = Array.isArray(data && data.responders) ? data.responders : [];
+    const activeIds = new Set();
+    list.forEach((entry) => {
+      const uid = Number(entry.userId);
+      if (currentResponderUserId && uid === currentResponderUserId) return;
+      activeIds.add(uid);
+      upsertPeerResponderLocationMarker(entry);
+    });
+    Array.from(peerResponderLiveMarkers.keys()).forEach((uid) => {
+      if (!activeIds.has(uid)) removePeerResponderLocationMarker(uid);
+    });
+  } catch (err) {
+    console.warn('[ResponderMap] Unable to load peer responder locations:', err.message);
+  }
+}
 
 function isResponderLocationSharingEnabled() {
   try {

@@ -4109,6 +4109,12 @@ router.get('/responder/map-data', requireRole('responder', 'admin'), async (req,
 });
 
 // ============================================================================
+// GET /api/responders/live-locations — Authorized Responder & Admin Live GPS
+// ============================================================================
+const { getAdminLiveResponderLocations } = require('../controllers/adminController');
+router.get('/responders/live-locations', authenticate, requireRole('responder', 'admin'), getAdminLiveResponderLocations);
+
+// ============================================================================
 // POST /api/portal/responder/location — Authorized 10s Live Responder GPS Sync
 // ============================================================================
 router.post('/responder/location', authenticate, requireRole('responder', 'admin'), async (req, res) => {

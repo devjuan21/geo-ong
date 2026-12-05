@@ -680,6 +680,8 @@ function emitResponderLocationUpdate(payload) {
   if (io) {
     io.to('role:Administrator')
       .to('role:admin')
+      .to('role:Responder')
+      .to('role:responder')
       .emit('responder:location-updated', entry);
     io.to(`user:${uid}`).emit('responder:location-updated', entry);
   }
@@ -693,6 +695,8 @@ function emitResponderLocationOffline(userId) {
   if (io) {
     io.to('role:Administrator')
       .to('role:admin')
+      .to('role:Responder')
+      .to('role:responder')
       .emit('responder:location-offline', { userId: uid, updatedAt: new Date().toISOString() });
   }
 }

@@ -22,14 +22,28 @@ function encodeSubjectHeader(subject) {
   return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
 }
 
+function stripEnvQuotes(value) {
+  const s = String(value ?? '').trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+}
+
+function extractBareEmail(value) {
+  const clean = stripEnvQuotes(value);
+  const angleMatch = clean.match(/<([^<>@\s]+@[^<>@\s]+)>/);
+  return (angleMatch ? angleMatch[1] : clean).trim();
+}
+
 function getGmailConfig() {
-  const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
-  const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
-  const redirectUri = String(
+  const clientId = stripEnvQuotes(process.env.GOOGLE_CLIENT_ID || '');
+  const clientSecret = stripEnvQuotes(process.env.GOOGLE_CLIENT_SECRET || '');
+  const redirectUri = stripEnvQuotes(
     process.env.GOOGLE_REDIRECT_URI || 'https://developers.google.com/oauthplayground'
-  ).trim();
-  const refreshToken = String(process.env.GMAIL_REFRESH_TOKEN || '').trim();
-  const senderEmail = String(process.env.GMAIL_SENDER_EMAIL || '').trim();
+  );
+  const refreshToken = stripEnvQuotes(process.env.GMAIL_REFRESH_TOKEN || '');
+  const senderEmail = extractBareEmail(process.env.GMAIL_SENDER_EMAIL || '');
 
   return {
     clientId,
@@ -118,20 +132,39 @@ function buildMimeMessage({ from, to, subject, text, html }) {
 }
 
 function toSafeGmailError(err) {
-  const oauthErr = String(err?.response?.data?.error || '').toLowerCase();
-  const oauthDesc = String(err?.response?.data?.error_description || '').toLowerCase();
-  const msg = String(err?.message || '').toLowerCase();
+  const httpStatus = Number(err?.response?.status || err?.status || 0) || null;
+  const rawErr = err?.response?.data?.error;
+  const providerError =
+    (typeof rawErr === 'string' ? rawErr : rawErr?.status || err?.errors?.[0]?.reason) ||
+    (typeof err?.code === 'string' ? err.code : null);
+  const rawDesc =
+    err?.response?.data?.error_description ||
+    (typeof rawErr === 'object' ? rawErr?.message : null) ||
+    err?.message ||
+    'Gmail API request failed';
+
+  // Redact any token-like strings just in case
+  const providerMessage = String(rawDesc)
+    .replace(/ya29\.[A-Za-z0-9._-]+/g, '[REDACTED_TOKEN]')
+    .replace(/1\/\/[A-Za-z0-9._-]+/g, '[REDACTED_TOKEN]')
+    .slice(0, 200);
+
+  const oauthErr = String(providerError || '').toLowerCase();
+  const oauthDesc = String(providerMessage || '').toLowerCase();
 
   if (
     oauthErr === 'invalid_grant' ||
     oauthDesc.includes('expired') ||
     oauthDesc.includes('revoked') ||
-    msg.includes('invalid_grant')
+    oauthDesc.includes('invalid_grant')
   ) {
     const safe = new Error(
       'Gmail OAuth refresh token is expired or revoked. Reauthorize via Google OAuth 2.0 Playground and update GMAIL_REFRESH_TOKEN.'
     );
     safe.code = 'GMAIL_OAUTH_EXPIRED';
+    safe.httpStatus = httpStatus;
+    safe.providerError = providerError || 'invalid_grant';
+    safe.providerMessage = providerMessage;
     return safe;
   }
 
@@ -140,6 +173,23 @@ function toSafeGmailError(err) {
       'Gmail OAuth client credentials or redirect URI are invalid.'
     );
     safe.code = 'GMAIL_OAUTH_CONFIG';
+    safe.httpStatus = httpStatus;
+    safe.providerError = providerError;
+    safe.providerMessage = providerMessage;
+    return safe;
+  }
+
+  if (
+    httpStatus === 403 &&
+    (oauthDesc.includes('insufficient') || oauthDesc.includes('scope') || oauthErr.includes('insufficient'))
+  ) {
+    const safe = new Error(
+      'Gmail API permission/scope error. Ensure https://www.googleapis.com/auth/gmail.send is authorized and Gmail API is enabled.'
+    );
+    safe.code = 'GMAIL_OAUTH_SCOPE';
+    safe.httpStatus = httpStatus;
+    safe.providerError = providerError || 'insufficientPermissions';
+    safe.providerMessage = providerMessage;
     return safe;
   }
 
@@ -149,6 +199,9 @@ function toSafeGmailError(err) {
 
   const safe = new Error('Gmail API email delivery failed.');
   safe.code = 'GMAIL_SEND_FAILED';
+  safe.httpStatus = httpStatus;
+  safe.providerError = providerError;
+  safe.providerMessage = providerMessage;
   return safe;
 }
 

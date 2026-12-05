@@ -199,6 +199,7 @@ async function requestPasswordResetOtp(req, res, { sendOtpEmail = sendPasswordRe
     );
 
     // Send email BEFORE committing so failed delivery never leaves an active OTP or cooldown lock
+    const correlationId = crypto.randomUUID();
     try {
       await sendOtpEmail({
         to: user.email,
@@ -207,12 +208,29 @@ async function requestPasswordResetOtp(req, res, { sendOtpEmail = sendPasswordRe
       });
     } catch (mailErr) {
       await conn.rollback();
+      const safeDetail = [
+        mailErr.code || 'GMAIL_SEND_FAILED',
+        mailErr.httpStatus || '',
+        mailErr.providerError || '',
+        mailErr.providerMessage || '',
+      ]
+        .filter(Boolean)
+        .join(' | ')
+        .slice(0, 255);
+      console.error('[PasswordResetOTP] Email delivery failed:', {
+        correlationId,
+        stage: 'gmail_send_otp',
+        code: mailErr.code || 'GMAIL_SEND_FAILED',
+        httpStatus: mailErr.httpStatus || null,
+        providerError: mailErr.providerError || null,
+        providerMessage: mailErr.providerMessage || mailErr.message,
+      });
       await logAuthSecurity(pool, {
         userId: user.id,
         email: user.email,
         eventType: 'password_reset_email_failed',
         req,
-        details: mailErr.code || 'GMAIL_SEND_FAILED',
+        details: safeDetail,
       });
       return res.status(503).json({
         error: 'Unable to send verification code right now. Please try again later.',

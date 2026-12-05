@@ -331,38 +331,40 @@
 
   <!-- Self-Service Email OTP Forgot Password Modal (No Page Refresh) -->
   <div id="forgot-password-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B203B]/65 backdrop-blur-sm">
-    <div class="w-full max-w-[440px] bg-white rounded-[8px] border border-[#CBD5E1] shadow-xl overflow-hidden">
-      <div class="bg-[#0B203B] px-5 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-7 h-7 rounded-full object-cover border border-white/25" style="border-radius: 50%;">
-          <div>
+    <div class="w-full max-w-md bg-white rounded-[8px] border border-[#CBD5E1] shadow-xl overflow-hidden">
+      <div class="bg-[#0B203B] px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/25" style="border-radius: 50%;">
+          <div class="min-w-0">
             <h3 class="text-sm font-bold text-white leading-tight">Reset Your Password</h3>
-            <p id="fp-step-subtitle" class="text-[11px] text-[#9EB8D6] leading-tight">Step 1 of 4 — Enter Registered Email</p>
+            <p id="fp-step-subtitle" class="text-[11px] text-[#9EB8D6] leading-tight mt-0.5">Step 1 of 4 — Enter Registered Email</p>
           </div>
         </div>
-        <button type="button" id="fp-close-btn" aria-label="Close forgot password modal" class="p-1.5 rounded-[6px] text-[#9EB8D6] hover:text-white hover:bg-white/10 transition-colors">
+        <button type="button" id="fp-close-btn" aria-label="Close forgot password modal" class="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#9EB8D6] hover:text-white hover:bg-white/10 transition-colors flex-shrink-0">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
 
       <div class="p-5 sm:p-6 space-y-4">
-        <div id="fp-error-box" class="hidden p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs font-medium text-[#DC2626]"></div>
-        <div id="fp-info-box" class="hidden p-3 rounded-[6px] bg-blue-50 border border-blue-200 text-xs font-medium text-[#1E3A8A]"></div>
+        <div id="fp-error-box" class="hidden p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs font-medium text-[#DC2626] leading-relaxed"></div>
+        <div id="fp-info-box" class="hidden p-3 rounded-[6px] bg-blue-50 border border-blue-200 text-xs font-medium text-[#1E3A8A] leading-relaxed"></div>
 
         <!-- Step 1: Enter Registered Email -->
-        <form id="fp-step1-form" class="space-y-3" novalidate>
+        <form id="fp-step1-form" class="space-y-4" novalidate>
           <p class="text-xs text-[#475569] leading-relaxed">
             Enter the email address registered with your GeoSafe account. We will send a 6-digit verification code to reset your password.
           </p>
           <div>
-            <label for="fp-email" class="block text-xs font-semibold text-[#1E293B] mb-1">Registered Email Address <span class="text-[#DC2626]">*</span></label>
+            <label for="fp-email" class="block text-xs font-semibold text-[#1E293B] mb-1.5">Registered Email Address <span class="text-[#DC2626]">*</span></label>
             <input type="email" id="fp-email" required autocomplete="email" placeholder="name@example.com"
-              class="w-full h-10 px-3 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="w-full h-11 px-3.5 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
           </div>
-          <button type="submit" id="fp-send-otp-btn"
-            class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2">
-            <span id="fp-send-otp-btn-text">Send OTP</span>
-          </button>
+          <div class="pt-1">
+            <button type="submit" id="fp-send-otp-btn"
+              class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2">
+              <span id="fp-send-otp-btn-text">Send OTP</span>
+            </button>
+          </div>
         </form>
 
         <!-- Step 2: Verify 6-Digit OTP -->
@@ -373,27 +375,29 @@
 
           <div class="flex items-center justify-between gap-2" id="fp-otp-inputs">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="OTP digit 1" autocomplete="one-time-code"
-              class="fp-otp-digit w-11 h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="fp-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="OTP digit 2"
-              class="fp-otp-digit w-11 h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="fp-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="OTP digit 3"
-              class="fp-otp-digit w-11 h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="fp-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="OTP digit 4"
-              class="fp-otp-digit w-11 h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="fp-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="OTP digit 5"
-              class="fp-otp-digit w-11 h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="fp-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
             <input type="text" inputmode="numeric" maxlength="1" aria-label="OTP digit 6"
-              class="fp-otp-digit w-11 h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+              class="fp-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
           </div>
 
           <div id="fp-attempts-notice" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-[6px] px-3 py-2"></div>
 
-          <button type="submit" id="fp-verify-otp-btn"
-            class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors">
-            <span id="fp-verify-otp-btn-text">Verify Code</span>
-          </button>
+          <div class="pt-1">
+            <button type="submit" id="fp-verify-otp-btn"
+              class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center">
+              <span id="fp-verify-otp-btn-text">Verify Code</span>
+            </button>
+          </div>
 
-          <div class="flex items-center justify-between text-xs pt-1">
+          <div class="flex items-center justify-between gap-2 text-xs pt-1">
             <button type="button" id="fp-change-email-btn" class="text-[#475569] hover:text-[#0F172A] hover:underline">
               Use another email
             </button>
@@ -405,53 +409,59 @@
         </form>
 
         <!-- Step 3: Create New Password -->
-        <form id="fp-step3-form" class="hidden space-y-3" novalidate>
+        <form id="fp-step3-form" class="hidden space-y-4" novalidate>
           <p class="text-xs text-[#475569] leading-relaxed">
             Create a strong new password (at least 8 characters with uppercase, lowercase, and a number).
           </p>
 
           <div>
-            <label for="fp-new-password" class="block text-xs font-semibold text-[#1E293B] mb-1">New Password <span class="text-[#DC2626]">*</span></label>
+            <label for="fp-new-password" class="block text-xs font-semibold text-[#1E293B] mb-1.5">New Password <span class="text-[#DC2626]">*</span></label>
             <div class="relative">
               <input type="password" id="fp-new-password" required minlength="8" autocomplete="new-password" placeholder="••••••••"
-                class="w-full h-10 pl-3 pr-10 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+                style="padding-right: 3.75rem;"
+                class="w-full h-11 pl-3.5 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
               <button type="button" id="fp-toggle-new-pw" aria-label="Toggle new password visibility"
-                class="absolute inset-y-0 right-0 px-3 text-[#64748B] hover:text-[#0F172A] text-xs font-semibold">
+                class="absolute inset-y-0 right-0 px-3.5 flex items-center justify-center text-[#64748B] hover:text-[#0F172A] text-xs font-semibold focus:outline-none cursor-pointer">
                 Show
               </button>
             </div>
           </div>
 
           <div>
-            <label for="fp-confirm-password" class="block text-xs font-semibold text-[#1E293B] mb-1">Confirm New Password <span class="text-[#DC2626]">*</span></label>
+            <label for="fp-confirm-password" class="block text-xs font-semibold text-[#1E293B] mb-1.5">Confirm New Password <span class="text-[#DC2626]">*</span></label>
             <div class="relative">
               <input type="password" id="fp-confirm-password" required minlength="8" autocomplete="new-password" placeholder="••••••••"
-                class="w-full h-10 pl-3 pr-10 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20">
+                style="padding-right: 3.75rem;"
+                class="w-full h-11 pl-3.5 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
               <button type="button" id="fp-toggle-confirm-pw" aria-label="Toggle confirm password visibility"
-                class="absolute inset-y-0 right-0 px-3 text-[#64748B] hover:text-[#0F172A] text-xs font-semibold">
+                class="absolute inset-y-0 right-0 px-3.5 flex items-center justify-center text-[#64748B] hover:text-[#0F172A] text-xs font-semibold focus:outline-none cursor-pointer">
                 Show
               </button>
             </div>
           </div>
 
-          <button type="submit" id="fp-reset-password-btn"
-            class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors">
-            <span id="fp-reset-password-btn-text">Reset Password</span>
-          </button>
+          <div class="pt-1">
+            <button type="submit" id="fp-reset-password-btn"
+              class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center">
+              <span id="fp-reset-password-btn-text">Reset Password</span>
+            </button>
+          </div>
         </form>
 
         <!-- Step 4: Success -->
-        <div id="fp-step4-success" class="hidden space-y-3.5">
+        <div id="fp-step4-success" class="hidden space-y-4">
           <div class="p-3.5 rounded-[6px] bg-emerald-50 border border-emerald-200 text-xs text-[#0F172A] space-y-1.5 leading-relaxed">
             <strong class="block text-emerald-900">Password Reset Successful</strong>
             <p class="text-[#334155]">
               Your GeoSafe password has been updated. You can now sign in with your new password.
             </p>
           </div>
-          <button type="button" id="fp-done-btn"
-            class="w-full h-10 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors">
-            Return to Sign In
-          </button>
+          <div class="pt-1">
+            <button type="button" id="fp-done-btn"
+              class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center">
+              Return to Sign In
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -20,6 +20,7 @@ const { getArrivalConfig, computeHaversineMeters } = require('../config/arrivalC
 const { dispatchIncidentResolvedCommunityBroadcast } = require('../services/incidentResolutionService');
 const { getEocLocation } = require('../config/eocConfig');
 const { saveEvidencePhoto } = require('../services/privateStorageService');
+const { dispatchVerifiedIncidentEmails } = require('../services/notificationEmailService');
 
 const router = express.Router();
 
@@ -3239,6 +3240,9 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
 
     if (action === 'verify') {
       emitPublicVerifiedReport(updatedReport);
+      setImmediate(() => {
+        dispatchVerifiedIncidentEmails(updatedReport).catch(() => {});
+      });
     } else {
       emitStatusUpdate({
         reportId: reportRow.id,

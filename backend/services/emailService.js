@@ -408,6 +408,190 @@ async function sendPasswordResetOtpEmail({ to, name, otp }, opts) {
   );
 }
 
+function getAppBaseUrl() {
+  const raw = stripEnvQuotes(
+    process.env.APP_BASE_URL || process.env.FRONTEND_URL || 'https://geo-ong.onrender.com'
+  );
+  return raw.replace(/\/+$/, '');
+}
+
+function formatManilaDateTime(value) {
+  const d = value ? new Date(value) : new Date();
+  if (Number.isNaN(d.getTime())) return 'Just now';
+  return d.toLocaleString('en-PH', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }) + ' (PHT)';
+}
+
+async function sendVerifiedIncidentNotificationEmail(
+  {
+    to,
+    recipientName,
+    referenceNumber,
+    incidentType,
+    title,
+    description,
+    address,
+    verifiedAt,
+    incidentUrl,
+  },
+  opts
+) {
+  const baseUrl = getAppBaseUrl();
+  const openUrl = incidentUrl || `${baseUrl}/hazard-alerts.html`;
+  const logoUrl = `${baseUrl}/assets/icons/geosafe-logo.jpg`;
+  const safeName = escapeHtml(recipientName || 'Resident');
+  const safeCategory = escapeHtml(incidentType || 'Community Incident');
+  const safeTitle = escapeHtml(title || `${incidentType || 'Incident'} Verified`);
+  const safeDesc = escapeHtml(description || 'A community incident report has been verified by GeoSafe responders.');
+  const safeAddr = escapeHtml(address || 'Barangay Bayanan, Muntinlupa City');
+  const safeRef = escapeHtml(referenceNumber || '');
+  const safeTime = escapeHtml(formatManilaDateTime(verifiedAt));
+  const safeOpenUrl = escapeHtml(openUrl);
+
+  return sendMail(
+    {
+      to,
+      subject: `GeoSafe Verified Incident Alert: ${incidentType || 'Incident'}${referenceNumber ? ` (${referenceNumber})` : ''}`,
+      text: [
+        `Hello ${recipientName || 'Resident'},`,
+        '',
+        'A community incident report in Barangay Bayanan has been verified.',
+        `Category: ${incidentType || 'Incident'}`,
+        referenceNumber ? `Reference: ${referenceNumber}` : '',
+        `Title: ${title || incidentType || 'Verified Incident'}`,
+        `Location: ${address || 'Barangay Bayanan, Muntinlupa City'}`,
+        `Verified At: ${formatManilaDateTime(verifiedAt)}`,
+        '',
+        `Details: ${description || ''}`,
+        '',
+        `Open GeoSafe to view details: ${openUrl}`,
+        '',
+        'GeoSafe Emergency Operations — Barangay Bayanan, Muntinlupa City',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 600px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #ffffff;">
+          <div style="background: #0B203B; color: #ffffff; padding: 16px 20px; display: flex; align-items: center;">
+            <img src="${escapeHtml(logoUrl)}" alt="GeoSafe" width="32" height="32" style="border-radius: 50%; margin-right: 12px; vertical-align: middle;">
+            <span style="font-size: 16px; font-weight: bold; vertical-align: middle;">GeoSafe — Barangay Bayanan</span>
+          </div>
+          <div style="padding: 22px 20px;">
+            <div style="margin-bottom: 12px;">
+              <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; font-size: 11px; font-weight: bold; text-transform: uppercase;">Verified Incident</span>
+              <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 11px; font-weight: bold; margin-left: 6px;">${safeCategory}</span>
+            </div>
+            <h2 style="margin: 0 0 10px; font-size: 19px; color: #0f172a;">${safeTitle}</h2>
+            <p style="margin: 0 0 14px; font-size: 14px; color: #334155;">Hello ${safeName}, an incident report has been verified and published to the community safety map.</p>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-bottom: 16px; font-size: 13px;">
+              ${safeRef ? `<div style="margin-bottom: 6px;"><strong>Reference:</strong> ${safeRef}</div>` : ''}
+              <div style="margin-bottom: 6px;"><strong>Verified Location:</strong> ${safeAddr}</div>
+              <div style="margin-bottom: 6px;"><strong>Verified Time:</strong> ${safeTime}</div>
+              <div style="margin-top: 8px; color: #334155;">${safeDesc}</div>
+            </div>
+            <a href="${safeOpenUrl}" style="display: inline-block; background: #164579; color: #ffffff; text-decoration: none; font-weight: bold; font-size: 13px; padding: 11px 20px; border-radius: 6px;">Open GeoSafe</a>
+          </div>
+          <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 20px; font-size: 11px; color: #64748b;">
+            GeoSafe Disaster Preparedness and Emergency Response System — Barangay Bayanan, Muntinlupa City.
+          </div>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
+async function sendAdminBroadcastNotificationEmail(
+  {
+    to,
+    recipientName,
+    referenceNumber,
+    title,
+    message,
+    categoryName,
+    urgencyLevel,
+    broadcastedAt,
+    expiresAt,
+    locationAddress,
+    appUrl,
+  },
+  opts
+) {
+  const baseUrl = getAppBaseUrl();
+  const openUrl = appUrl || `${baseUrl}/hazard-alerts.html`;
+  const logoUrl = `${baseUrl}/assets/icons/geosafe-logo.jpg`;
+  const safeName = escapeHtml(recipientName || 'GeoSafe Member');
+  const safeTitle = escapeHtml(title || 'Emergency Operations Broadcast');
+  const safeMsg = escapeHtml(message || '');
+  const safeCategory = escapeHtml(categoryName || 'Advisory');
+  const safeUrgency = escapeHtml(urgencyLevel || 'Advisory');
+  const safeRef = escapeHtml(referenceNumber || '');
+  const safePub = escapeHtml(formatManilaDateTime(broadcastedAt));
+  const safeExp = expiresAt ? escapeHtml(formatManilaDateTime(expiresAt)) : 'Until further notice';
+  const safeLoc = escapeHtml(locationAddress || 'Entire Barangay Bayanan');
+  const safeOpenUrl = escapeHtml(openUrl);
+
+  return sendMail(
+    {
+      to,
+      subject: `GeoSafe ${urgencyLevel || 'Emergency'} Broadcast: ${title || 'Official Advisory'}`,
+      text: [
+        `Hello ${recipientName || 'GeoSafe Member'},`,
+        '',
+        `Official GeoSafe Broadcast (${urgencyLevel || 'Advisory'} — ${categoryName || 'Advisory'})`,
+        referenceNumber ? `Reference: ${referenceNumber}` : '',
+        `Title: ${title || ''}`,
+        `Location Coverage: ${locationAddress || 'Entire Barangay Bayanan'}`,
+        `Published: ${formatManilaDateTime(broadcastedAt)}`,
+        `Expires: ${expiresAt ? formatManilaDateTime(expiresAt) : 'Until further notice'}`,
+        '',
+        message || '',
+        '',
+        `Open GeoSafe: ${openUrl}`,
+        '',
+        'GeoSafe Emergency Operations — Barangay Bayanan, Muntinlupa City',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 600px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #ffffff;">
+          <div style="background: #0B203B; color: #ffffff; padding: 16px 20px; display: flex; align-items: center;">
+            <img src="${escapeHtml(logoUrl)}" alt="GeoSafe" width="32" height="32" style="border-radius: 50%; margin-right: 12px; vertical-align: middle;">
+            <span style="font-size: 16px; font-weight: bold; vertical-align: middle;">GeoSafe — Emergency Operations Broadcast</span>
+          </div>
+          <div style="padding: 22px 20px;">
+            <div style="margin-bottom: 12px;">
+              <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; font-size: 11px; font-weight: bold; text-transform: uppercase;">${safeUrgency}</span>
+              <span style="display: inline-block; padding: 3px 10px; border-radius: 9999px; background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; font-size: 11px; font-weight: bold; margin-left: 6px;">${safeCategory}</span>
+            </div>
+            <h2 style="margin: 0 0 10px; font-size: 19px; color: #0f172a;">${safeTitle}</h2>
+            <p style="margin: 0 0 14px; font-size: 14px; color: #334155;">Hello ${safeName},</p>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-bottom: 16px; font-size: 13px;">
+              <p style="margin: 0 0 10px; color: #0f172a; white-space: pre-line;">${safeMsg}</p>
+              ${safeRef ? `<div style="margin-bottom: 4px;"><strong>Reference:</strong> ${safeRef}</div>` : ''}
+              <div style="margin-bottom: 4px;"><strong>Coverage:</strong> ${safeLoc}</div>
+              <div style="margin-bottom: 4px;"><strong>Published:</strong> ${safePub}</div>
+              <div><strong>Valid Until:</strong> ${safeExp}</div>
+            </div>
+            <a href="${safeOpenUrl}" style="display: inline-block; background: #164579; color: #ffffff; text-decoration: none; font-weight: bold; font-size: 13px; padding: 11px 20px; border-radius: 6px;">Open GeoSafe</a>
+          </div>
+          <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 20px; font-size: 11px; color: #64748b;">
+            GeoSafe Disaster Preparedness and Emergency Response System — Barangay Bayanan, Muntinlupa City.
+          </div>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
 module.exports = {
   GMAIL_SEND_SCOPE,
   getGmailConfig,
@@ -416,6 +600,8 @@ module.exports = {
   buildMimeMessage,
   sendMail,
   sendPasswordResetOtpEmail,
+  sendVerifiedIncidentNotificationEmail,
+  sendAdminBroadcastNotificationEmail,
   sendPasswordAssistanceSubmittedEmail,
   sendPasswordAssistanceApprovedEmail,
   sendPasswordAssistanceRejectedEmail,

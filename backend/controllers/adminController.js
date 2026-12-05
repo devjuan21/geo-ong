@@ -23,6 +23,10 @@ const {
   getAnalyticsDrilldown,
 } = require('../services/adminAnalyticsService');
 const { expireDueBroadcasts } = require('../services/broadcastExpirationService');
+const {
+  dispatchVerifiedIncidentEmails,
+  dispatchAdminBroadcastEmails,
+} = require('../services/notificationEmailService');
 const { dispatchIncidentResolvedCommunityBroadcast } = require('../services/incidentResolutionService');
 const { defaultColorForName } = require('../config/advisoryCategories');
 const { getEocLocation } = require('../config/eocConfig');
@@ -1531,6 +1535,14 @@ async function reviewAdminReport(req, res) {
           referenceNumber: refNum,
           status: 'verified',
           rawStatus: 'verified',
+        });
+        setImmediate(() => {
+          dispatchVerifiedIncidentEmails({
+            ...current,
+            status: 'verified',
+            is_public: true,
+            verified_at: new Date().toISOString(),
+          }).catch(() => {});
         });
       }
       return res.json({ message: 'Incident report review saved.', status: targetStatus });
@@ -3511,6 +3523,10 @@ async function createEmergencyBroadcast(req, res) {
     };
 
     emitAlertBroadcast(broadcastPayload);
+
+    setImmediate(() => {
+      dispatchAdminBroadcastEmails(broadcastPayload, uniqueRecipientIds).catch(() => {});
+    });
 
     if (idempCacheKey) {
       broadcastIdempotencyCache.set(idempCacheKey, { ts: Date.now(), payload: broadcastPayload });

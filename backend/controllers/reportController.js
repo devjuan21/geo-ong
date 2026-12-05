@@ -7,6 +7,7 @@ const { emitNewReport, emitPublicVerifiedReport, emitReportVerificationResult, e
 const { dispatchIncidentResolvedCommunityBroadcast } = require('../services/incidentResolutionService');
 const { isPointInsideBayanan } = require('../utils/bayananBoundary');
 const { saveEvidencePhoto } = require('../services/privateStorageService');
+const { dispatchVerifiedIncidentEmails } = require('../services/notificationEmailService');
 
 // Canonical incident storage: `reports` is the ONLY incident table written by the application.
 // Allowed values mirror the reports.status ENUM exactly.
@@ -483,6 +484,9 @@ async function updateReportStatus(req, res) {
       }
       if (status === 'verified' && current.status !== 'verified') {
         emitPublicVerifiedReport(updated);
+        setImmediate(() => {
+          dispatchVerifiedIncidentEmails(updated).catch(() => {});
+        });
       }
     }
     return res.json({ message: updates.length ? 'Report updated' : 'No changes', report: updated });

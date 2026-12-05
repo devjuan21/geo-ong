@@ -408,6 +408,62 @@ async function sendPasswordResetOtpEmail({ to, name, otp }, opts) {
   );
 }
 
+async function sendRegistrationOtpEmail({ to, name, otp }, opts) {
+  const safeName = escapeHtml(name || 'Barangay Bayanan Resident');
+  const safeOtp = escapeHtml(otp);
+  const logoUrl = `${getAppBaseUrl()}/geosafe-logo.png`;
+
+  return sendMail(
+    {
+      to,
+      subject: 'GeoSafe Account Registration Verification Code',
+      text: [
+        `Hello ${name || 'Barangay Bayanan Resident'},`,
+        '',
+        'Thank you for registering for a GeoSafe Resident account in Barangay Bayanan.',
+        `Your 6-digit email verification code is: ${otp}`,
+        '',
+        'This code expires in 5 minutes.',
+        'Enter this code in the GeoSafe registration screen to verify your email address and activate your Resident account.',
+        '',
+        'Security Notice: Never share this code with anyone. GeoSafe administrators and responders will never ask you for this code.',
+        'If you did not initiate this registration, you may safely ignore this email.',
+        '',
+        'GeoSafe Emergency Operations — Barangay Bayanan, Muntinlupa City',
+      ].join('\n'),
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #172033; line-height: 1.5; max-width: 560px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #ffffff;">
+          <div style="background: #0B203B; color: #ffffff; padding: 16px 20px; display: flex; align-items: center;">
+            <img src="${escapeHtml(logoUrl)}" alt="GeoSafe" width="30" height="30" style="border-radius: 50%; margin-right: 12px; vertical-align: middle;">
+            <span style="font-size: 15px; font-weight: bold; vertical-align: middle;">GeoSafe — Barangay Bayanan</span>
+          </div>
+          <div style="padding: 22px 20px;">
+            <h2 style="margin: 0 0 10px; font-size: 18px; color: #0f172a;">Verify Your Email Address</h2>
+            <p style="margin: 0 0 12px; font-size: 14px; color: #334155;">Hello ${safeName},</p>
+            <p style="margin: 0 0 14px; font-size: 14px; color: #334155;">
+              Thank you for registering for a GeoSafe Resident account. Enter the 6-digit verification code below to confirm your email address and complete registration:
+            </p>
+            <div style="margin: 16px 0; padding: 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center;">
+              <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #0B203B;">${safeOtp}</span>
+            </div>
+            <p style="font-size: 13px; color: #0f172a; margin: 0 0 12px;"><strong>This code expires in 5 minutes.</strong></p>
+            <p style="font-size: 12px; color: #9f1239; background: #fff1f2; border: 1px solid #fecdd3; padding: 8px 12px; border-radius: 6px; margin: 0 0 12px;">
+              <strong>Security Warning:</strong> Never share this code with anyone. GeoSafe administrators and responders will never ask for your OTP.
+            </p>
+            <p style="font-size: 12px; color: #64748b; margin: 0;">
+              If you did not initiate this registration, you may safely ignore this email.
+            </p>
+          </div>
+          <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 20px; font-size: 11px; color: #64748b;">
+            GeoSafe Disaster Preparedness and Emergency Response System — Barangay Bayanan, Muntinlupa City.
+          </div>
+        </div>
+      `,
+    },
+    opts
+  );
+}
+
 function getAppBaseUrl() {
   const raw = stripEnvQuotes(
     process.env.APP_BASE_URL || process.env.FRONTEND_URL || 'https://geo-ong.onrender.com'
@@ -600,6 +656,7 @@ module.exports = {
   buildMimeMessage,
   sendMail,
   sendPasswordResetOtpEmail,
+  sendRegistrationOtpEmail,
   sendVerifiedIncidentNotificationEmail,
   sendAdminBroadcastNotificationEmail,
   sendPasswordAssistanceSubmittedEmail,

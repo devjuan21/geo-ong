@@ -236,7 +236,7 @@
           <div>
             <p class="text-xs font-semibold text-[#1E293B]">Identity Documents <span class="text-[#DC2626]">*</span></p>
             <p class="text-[11px] text-[#64748B] leading-relaxed">
-              Capture a live photo of your Barangay Bayanan Address ID and a selfie holding the same ID. Your account becomes active immediately after registration.
+              Capture a live photo of your Barangay Bayanan Address ID and a selfie holding the same ID. You will verify your email with a 6-digit code in the next step.
             </p>
           </div>
 
@@ -313,7 +313,7 @@
 
         <button type="submit" id="register-submit-btn"
           class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#164579]">
-          <span id="register-btn-text">Create Resident Account</span>
+          <span id="register-btn-text">Send Verification Code</span>
           <svg id="register-btn-spinner" class="hidden animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
@@ -325,6 +325,66 @@
           <button type="button" onclick="switchAuthTab('login')" class="font-semibold text-[#164579] hover:underline ml-1">Sign In</button>
         </p>
       </form>
+
+      <!-- 2B. RESIDENT REGISTRATION EMAIL OTP VERIFICATION STEP -->
+      <div id="register-otp-step" class="hidden space-y-4">
+        <div class="rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#164579]">Step 2 of 2</p>
+            <h3 class="text-sm font-bold text-[#0F172A]">Verify Your Email Address</h3>
+          </div>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#164579]/10 text-[#164579]">
+            5-Min Expiry
+          </span>
+        </div>
+
+        <div id="reg-otp-error" role="alert" class="hidden p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs font-medium text-red-700 leading-relaxed"></div>
+        <div id="reg-otp-info" role="status" class="hidden p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 leading-relaxed"></div>
+
+        <form id="reg-otp-form" class="space-y-4" novalidate>
+          <p class="text-xs text-[#475569] leading-relaxed">
+            Enter the 6-digit verification code sent to
+            <strong id="reg-otp-masked-email" class="text-[#0F172A] break-all"></strong>
+            to activate your Resident account.
+          </p>
+
+          <div class="flex items-center justify-between gap-2" id="reg-otp-inputs">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 1" autocomplete="one-time-code"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 2"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 3"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 4"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 5"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 6"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+          </div>
+
+          <div id="reg-otp-attempts-notice" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-[6px] px-3 py-2"></div>
+
+          <button type="submit" id="reg-verify-otp-btn"
+            class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#164579]">
+            <span id="reg-verify-otp-btn-text">Verify &amp; Create Account</span>
+            <svg id="reg-verify-otp-spinner" class="hidden animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+          </button>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+            <button type="button" id="reg-otp-back-btn" class="py-1 text-[#475569] hover:text-[#0F172A] hover:underline">
+              Edit registration details
+            </button>
+            <button type="button" id="reg-resend-otp-btn" disabled
+              class="py-1 font-semibold text-[#164579] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed">
+              Resend Code (60s)
+            </button>
+          </div>
+        </form>
+      </div>
 
       <!-- Right Panel Footer -->
       <p class="mt-8 pt-4 border-t border-[#F1F5F9] text-[11px] text-[#64748B] leading-relaxed">
@@ -474,8 +534,8 @@
 
   <!-- Scripts -->
   <script src="./assets/js/mock-data.js"></script>
-  <script src="./assets/js/store.js?v=20261124d"></script>
+  <script src="./assets/js/store.js?v=20261205a"></script>
   <script src="./assets/js/toast.js"></script>
-  <script src="./assets/js/login.js?v=20261203a"></script>
+  <script src="./assets/js/login.js?v=20261205a"></script>
 </body>
 </html>

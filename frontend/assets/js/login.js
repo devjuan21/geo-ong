@@ -67,6 +67,7 @@ function redirectByVerifiedRole(role) {
 window.switchAuthTab = function (mode) {
   const loginForm = document.getElementById('login-form');
   const registerForm = document.getElementById('register-form');
+  const registerOtpStep = document.getElementById('register-otp-step');
   const tabLogin = document.getElementById('tab-btn-login');
   const tabRegister = document.getElementById('tab-btn-register');
   const titleEl = document.getElementById('auth-card-title');
@@ -77,6 +78,7 @@ window.switchAuthTab = function (mode) {
 
   if (mode === 'register') {
     loginForm?.classList.add('hidden');
+    registerOtpStep?.classList.add('hidden');
     registerForm?.classList.remove('hidden');
     if (tabRegister) {
       tabRegister.className = 'py-2 px-3 rounded-md text-xs font-bold transition-all bg-[#F5B900] text-[#202020] shadow-subtle';
@@ -93,6 +95,7 @@ window.switchAuthTab = function (mode) {
   } else {
     stopAllRegisterCameras();
     registerForm?.classList.add('hidden');
+    registerOtpStep?.classList.add('hidden');
     loginForm?.classList.remove('hidden');
     if (tabLogin) {
       tabLogin.className = 'py-2 px-3 rounded-md text-xs font-bold transition-all bg-[#F5B900] text-[#202020] shadow-subtle';
@@ -572,11 +575,11 @@ function setRegisterSubmittingState(isSubmitting) {
 
   if (isSubmitting) {
     submitBtn.classList.add('opacity-80', 'cursor-wait');
-    if (btnText) btnText.textContent = 'Creating Resident Account...';
+    if (btnText) btnText.textContent = 'Sending Verification Code...';
     if (btnSpinner) btnSpinner.classList.remove('hidden');
   } else {
     submitBtn.classList.remove('opacity-80', 'cursor-wait');
-    if (btnText) btnText.textContent = 'Create Resident Account';
+    if (btnText) btnText.textContent = 'Send Verification Code';
     if (btnSpinner) btnSpinner.classList.add('hidden');
   }
 }
@@ -942,10 +945,231 @@ function setupRegisterCameraControls() {
 
 function setupRegisterForm() {
   const form = document.getElementById('register-form');
+  const otpStep = document.getElementById('register-otp-step');
+  const otpForm = document.getElementById('reg-otp-form');
+  const maskedEmailEl = document.getElementById('reg-otp-masked-email');
+  const otpErrorEl = document.getElementById('reg-otp-error');
+  const otpInfoEl = document.getElementById('reg-otp-info');
+  const otpAttemptsEl = document.getElementById('reg-otp-attempts-notice');
+  const otpDigits = Array.from(document.querySelectorAll('.reg-otp-digit'));
+  const verifyBtn = document.getElementById('reg-verify-otp-btn');
+  const verifyBtnText = document.getElementById('reg-verify-otp-btn-text');
+  const verifySpinner = document.getElementById('reg-verify-otp-spinner');
+  const backBtn = document.getElementById('reg-otp-back-btn');
+  const resendBtn = document.getElementById('reg-resend-otp-btn');
   if (!form) return;
 
   setupRegisterCameraControls();
   let isSubmitting = false;
+  let isVerifying = false;
+  let activeRegEmail = '';
+  let cooldownTimer = null;
+
+  const showOtpError = (msg) => {
+    if (!otpErrorEl) return;
+    if (!msg) {
+      otpErrorEl.textContent = '';
+      otpErrorEl.classList.add('hidden');
+    } else {
+      otpErrorEl.textContent = msg;
+      otpErrorEl.classList.remove('hidden');
+    }
+  };
+
+  const showOtpInfo = (msg) => {
+    if (!otpInfoEl) return;
+    if (!msg) {
+      otpInfoEl.textContent = '';
+      otpInfoEl.classList.add('hidden');
+    } else {
+      otpInfoEl.textContent = msg;
+      otpInfoEl.classList.remove('hidden');
+    }
+  };
+
+  const showOtpAttempts = (remaining) => {
+    if (!otpAttemptsEl) return;
+    if (remaining === null || remaining === undefined) {
+      otpAttemptsEl.textContent = '';
+      otpAttemptsEl.classList.add('hidden');
+    } else {
+      otpAttemptsEl.textContent = `Remaining verification attempts: ${remaining} of 5`;
+      otpAttemptsEl.classList.remove('hidden');
+    }
+  };
+
+  const clearOtpDigits = () => {
+    otpDigits.forEach((d) => { d.value = ''; });
+  };
+
+  const stopCooldown = () => {
+    if (cooldownTimer) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+  };
+
+  const startCooldown = (seconds) => {
+    stopCooldown();
+    let remaining = Math.max(0, Number(seconds) || 0);
+    const updateLabel = () => {
+      if (!resendBtn) return;
+      if (remaining <= 0) {
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Resend Code';
+        stopCooldown();
+      } else {
+        resendBtn.disabled = true;
+        resendBtn.textContent = `Resend Code (${remaining}s)`;
+      }
+    };
+    updateLabel();
+    if (remaining > 0) {
+      cooldownTimer = setInterval(() => {
+        remaining -= 1;
+        updateLabel();
+      }, 1000);
+    }
+  };
+
+  const setVerifyBusy = (busy) => {
+    isVerifying = busy;
+    if (verifyBtn) verifyBtn.disabled = busy;
+    if (verifyBtnText) verifyBtnText.textContent = busy ? 'Verifying...' : 'Verify & Create Account';
+    if (verifySpinner) verifySpinner.classList.toggle('hidden', !busy);
+  };
+
+  const showOtpVerificationStep = (email, infoMessage, cooldownSeconds) => {
+    activeRegEmail = email;
+    stopAllRegisterCameras();
+    form.classList.add('hidden');
+    otpStep?.classList.remove('hidden');
+    if (maskedEmailEl) maskedEmailEl.textContent = email;
+    clearOtpDigits();
+    showOtpError(null);
+    showOtpAttempts(null);
+    showOtpInfo(infoMessage);
+    startCooldown(cooldownSeconds || 60);
+    otpDigits[0]?.focus();
+  };
+
+  // OTP 6-box auto-advance, backspace, arrow keys, and paste
+  otpDigits.forEach((inp, idx) => {
+    inp.addEventListener('input', () => {
+      const digits = inp.value.replace(/\D/g, '');
+      if (digits.length > 1) {
+        digits.slice(0, 6).split('').forEach((ch, i) => {
+          if (otpDigits[i]) otpDigits[i].value = ch;
+        });
+        const nextIdx = Math.min(digits.length, 5);
+        otpDigits[nextIdx]?.focus();
+        return;
+      }
+      inp.value = digits;
+      if (digits && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1]?.focus();
+      }
+    });
+
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !inp.value && idx > 0) {
+        otpDigits[idx - 1]?.focus();
+      } else if (e.key === 'ArrowLeft' && idx > 0) {
+        otpDigits[idx - 1]?.focus();
+      } else if (e.key === 'ArrowRight' && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1]?.focus();
+      }
+    });
+
+    inp.addEventListener('paste', (e) => {
+      const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const digits = pasted.replace(/\D/g, '').slice(0, 6);
+      if (!digits) return;
+      e.preventDefault();
+      otpDigits.forEach((box, i) => {
+        box.value = digits[i] || '';
+      });
+      const focusIdx = Math.min(digits.length, 5);
+      otpDigits[focusIdx]?.focus();
+    });
+  });
+
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      stopCooldown();
+      showOtpError(null);
+      showOtpInfo(null);
+      showOtpAttempts(null);
+      otpStep?.classList.add('hidden');
+      form.classList.remove('hidden');
+    });
+  }
+
+  if (resendBtn) {
+    resendBtn.addEventListener('click', async () => {
+      if (!activeRegEmail || resendBtn.disabled) return;
+      showOtpError(null);
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Sending...';
+      try {
+        const data = await window.geoSafeStore.resendResidentRegistrationOtp(activeRegEmail);
+        clearOtpDigits();
+        showOtpAttempts(null);
+        showOtpInfo(data.message || 'A new 6-digit verification code has been sent.');
+        startCooldown(data.cooldownSeconds || 60);
+        otpDigits[0]?.focus();
+      } catch (err) {
+        showOtpError(err.message || 'Unable to resend verification code.');
+        startCooldown(err.retryAfterSeconds || 0);
+      }
+    });
+  }
+
+  if (otpForm) {
+    otpForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isVerifying) return;
+      showOtpError(null);
+
+      const otp = otpDigits.map((d) => d.value.trim()).join('');
+      if (!/^\d{6}$/.test(otp)) {
+        showOtpError('Please enter the complete 6-digit verification code.');
+        return;
+      }
+
+      setVerifyBusy(true);
+      try {
+        await window.geoSafeStore.verifyResidentRegistrationOtp(activeRegEmail, otp);
+        setVerifyBusy(false);
+        stopCooldown();
+        clearOtpDigits();
+        showOtpAttempts(null);
+        showOtpError(null);
+        showOtpInfo(null);
+
+        const verifiedEmail = activeRegEmail;
+        activeRegEmail = '';
+        form.reset();
+        removeSlotPhoto('id');
+        removeSlotPhoto('selfie');
+
+        window.switchAuthTab('login');
+        clearLoginFormFields();
+        const loginEmailInput = document.getElementById('login-email');
+        const loginPwInput = document.getElementById('login-password');
+        if (loginEmailInput) loginEmailInput.value = verifiedEmail;
+        if (loginPwInput) loginPwInput.focus();
+
+        showSuccessBanner('Email verified and Resident account created! Please sign in with your email and password.');
+      } catch (err) {
+        setVerifyBusy(false);
+        if (typeof err.remainingAttempts === 'number') {
+          showOtpAttempts(err.remainingAttempts);
+        }
+        showOtpError(err.message || 'Invalid or expired verification code.');
+      }
+    });
+  }
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -991,7 +1215,7 @@ function setupRegisterForm() {
     setRegisterSubmittingState(true);
 
     try {
-      await window.geoSafeStore.registerResident({
+      const data = await window.geoSafeStore.registerResident({
         firstName,
         lastName,
         email,
@@ -1004,20 +1228,20 @@ function setupRegisterForm() {
 
       isSubmitting = false;
       setRegisterSubmittingState(false);
-      form.reset();
-      removeSlotPhoto('id');
-      removeSlotPhoto('selfie');
-
-      window.switchAuthTab('login');
-      clearLoginFormFields();
-      const loginEmailInput = document.getElementById('login-email');
-      if (loginEmailInput) loginEmailInput.focus();
-
-      showSuccessBanner('Account successfully created. Please sign in with your email and password.');
+      showOtpVerificationStep(
+        email,
+        data.message || 'If this email address is eligible for registration, a 6-digit verification code has been sent.',
+        data.cooldownSeconds || 60
+      );
     } catch (err) {
       isSubmitting = false;
       setRegisterSubmittingState(false);
-      showToastNotification(err.message || 'Failed to create account. Please try again.', 'error');
+      if (err.retryAfterSeconds) {
+        showOtpVerificationStep(email, null, err.retryAfterSeconds);
+        showOtpError(err.message);
+        return;
+      }
+      showToastNotification(err.message || 'Failed to send verification code. Please try again.', 'error');
     }
   });
 }

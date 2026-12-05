@@ -963,12 +963,41 @@
       let iconSvg = '';
 
       if (type === 'user') {
-        bgStyle = 'background-color:#2563EB;';
-        ringClass = 'ring-4 ring-blue-300 animate-pulse';
-        iconSvg = `<div class="w-3 h-3 rounded-full bg-white"></div>`;
+        const hasHeading = Number.isFinite(Number(opts.heading));
+        const angle = hasHeading ? Number(opts.heading) : 0;
+        const sizePx = isCompact ? 28 : 34;
+        const anchorPx = Math.round(sizePx / 2);
+        const circleClass = isCompact ? 'w-7 h-7' : 'w-8 h-8';
+        const svgClass = isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4';
+        const staleBg = opts.stale ? 'background-color:#D97706;' : 'background-color:#2563EB;';
+        const pulseBg = opts.stale ? 'bg-amber-400' : 'bg-blue-400';
+        const stateClasses = [
+          isSelected ? 'scale-110 shadow-xl' : 'shadow-lg',
+          isMuted ? 'opacity-60 saturate-50' : '',
+        ].filter(Boolean).join(' ');
+
+        return L.divIcon({
+          className: 'geosafe-custom-marker geosafe-live-gps-marker',
+          html: `
+            <div class="relative flex items-center justify-center" style="width:${sizePx}px;height:${sizePx}px;">
+              <span class="animate-ping absolute inline-flex ${circleClass} rounded-full ${pulseBg} opacity-45 pointer-events-none"></span>
+              <div style="${staleBg}" class="${circleClass} rounded-full ${stateClasses} flex items-center justify-center border-2 border-white">
+                <div class="geosafe-gps-arrow-rotator flex items-center justify-center" data-has-heading="${hasHeading ? 'true' : 'false'}" style="display:${hasHeading ? 'flex' : 'none'};width:100%;height:100%;transform:rotate(${angle}deg);transition:transform 120ms linear;transform-origin:50% 50%;will-change:transform;">
+                  <svg class="${svgClass} text-white drop-shadow-sm" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"></path>
+                  </svg>
+                </div>
+                <span class="geosafe-gps-no-heading-dot rounded-full bg-white shadow-sm" style="display:${hasHeading ? 'none' : 'block'};width:${isCompact ? 9 : 11}px;height:${isCompact ? 9 : 11}px;" aria-hidden="true"></span>
+              </div>
+            </div>
+          `,
+          iconSize: [sizePx, sizePx],
+          iconAnchor: [anchorPx, anchorPx],
+          popupAnchor: [0, -anchorPx - 2]
+        });
       } else if (type === 'evacuation') {
-        bgStyle = 'background-color:#278653;';
-        ringClass = 'ring-4 ring-emerald-300';
+        bgStyle = 'background-color:#0D9488;';
+        ringClass = 'ring-4 ring-teal-300';
         iconSvg = `<svg class="${isCompact ? 'w-3 h-3' : 'w-4 h-4'} text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>`;
       } else if (type === 'rescue') {
         bgStyle = 'background-color:#D93636;';
@@ -1772,12 +1801,484 @@
     },
 
     /**
-     * Render or smoothly update a live GPS marker + accuracy ring on any Leaflet map
+     * Normalize any heading angle into [0, 360) degrees; returns null if invalid.
+     */
+    normalizeHeading(deg) {
+      if (deg === null || deg === undefined || deg === '') return null;
+      const n = Number(deg);
+      if (!Number.isFinite(n)) return null;
+      return ((n % 360) + 360) % 360;
+    },
+
+    /**
+     * Compute continuous wrapped angle so CSS rotation takes the shortest path across 0/360.
+     */
+    computeContinuousAngle(prevContinuous, nextNormalized, smoothingAlpha = 0.35) {
+      if (!Number.isFinite(nextNormalized)) return prevContinuous;
+      if (!Number.isFinite(prevContinuous)) return nextNormalized;
+      const prevNorm = ((prevContinuous % 360) + 360) % 360;
+      let delta = nextNormalized - prevNorm;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      const alpha = Number.isFinite(smoothingAlpha) ? Math.min(1, Math.max(0.05, smoothingAlpha)) : 0.35;
+      return prevContinuous + delta * alpha;
+    },
+
+    getScreenOrientationAngle() {
+      if (typeof window === 'undefined') return 0;
+      if (window.screen && window.screen.orientation && Number.isFinite(Number(window.screen.orientation.angle))) {
+        return Number(window.screen.orientation.angle);
+      }
+      if (Number.isFinite(Number(window.orientation))) {
+        return Number(window.orientation);
+      }
+      return 0;
+    },
+
+    /**
+     * Extract genuine tilt-compensated geographic compass heading (0-360° clockwise from North)
+     * from DeviceOrientationEvent. Returns { heading, rawHeading, absoluteAvailable, source } or null.
+     */
+    extractCompassReading(event) {
+      if (!event) return null;
+      const screenAngle = GeoSafeMapping.getScreenOrientationAngle();
+
+      // 1. iOS Safari provides webkitCompassHeading directly (clockwise from Magnetic/True North)
+      if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading) && event.webkitCompassHeading >= 0) {
+        const raw = Number(event.webkitCompassHeading);
+        const heading = GeoSafeMapping.normalizeHeading(raw);
+        return {
+          heading,
+          rawHeading: raw,
+          absoluteAvailable: true,
+          source: 'webkitCompassHeading',
+        };
+      }
+
+      // 2. Standard W3C absolute orientation (Android Chrome deviceorientationabsolute / absolute === true)
+      const isAbsolute = event.type === 'deviceorientationabsolute' || event.absolute === true;
+      const hasAlpha = typeof event.alpha === 'number' && Number.isFinite(event.alpha);
+      if (!hasAlpha) return null;
+
+      if (!isAbsolute) {
+        return {
+          heading: null,
+          rawHeading: Number(event.alpha),
+          absoluteAvailable: false,
+          source: 'relative-only',
+        };
+      }
+
+      const deg2rad = Math.PI / 180;
+      const a = Number(event.alpha) * deg2rad;
+      const b = Number.isFinite(Number(event.beta)) ? Number(event.beta) * deg2rad : 0;
+      const g = Number.isFinite(Number(event.gamma)) ? Number(event.gamma) * deg2rad : 0;
+
+      const cA = Math.cos(a), sA = Math.sin(a);
+      const cB = Math.cos(b), sB = Math.sin(b);
+      const cG = Math.cos(g), sG = Math.sin(g);
+
+      let east = 0;
+      let north = 0;
+      const absBetaDeg = Math.abs(Number(event.beta) || 0);
+      if (absBetaDeg <= 75) {
+        // Project device top edge (+Y) onto horizontal East-North plane
+        east = -sA * cB;
+        north = cA * cB;
+      } else {
+        // Device held upright/past vertical: project device back (-Z) onto horizontal plane
+        east = -cA * sG - sA * sB * cG;
+        north = -sA * sG + cA * sB * cG;
+      }
+
+      let headingRad = Math.atan2(east, north);
+      if (headingRad < 0) headingRad += 2 * Math.PI;
+      const heading = GeoSafeMapping.normalizeHeading(headingRad * (180 / Math.PI) + screenAngle);
+
+      return {
+        heading,
+        rawHeading: Number(event.alpha),
+        absoluteAvailable: true,
+        source: event.type || 'deviceorientation',
+      };
+    },
+
+    extractCompassHeading(event) {
+      const parsed = GeoSafeMapping.extractCompassReading(event);
+      return parsed && parsed.absoluteAvailable ? parsed.heading : null;
+    },
+
+    _getCompassHub() {
+      if (!window.__geosafeCompassHub) {
+        window.__geosafeCompassHub = {
+          listening: false,
+          supported: typeof window !== 'undefined' && typeof window.DeviceOrientationEvent !== 'undefined',
+          permissionState: (typeof window !== 'undefined' && typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function')
+            ? 'unknown'
+            : (typeof window !== 'undefined' && typeof window.DeviceOrientationEvent !== 'undefined' ? 'not_required' : 'unsupported'),
+          sensorEventReceived: false,
+          absoluteAvailable: false,
+          rawCompassHeading: null,
+          rawHeading: null,
+          continuousHeading: null,
+          appliedRotationDeg: null,
+          lastGpsHeading: null,
+          lastEventAt: 0,
+          unavailableReason: '',
+          subscribers: new Set(),
+          diagSubscribers: new Set(),
+          handler: null,
+          gestureHookBound: false,
+          cleanupBound: false,
+        };
+      }
+      return window.__geosafeCompassHub;
+    },
+
+    getCompassStatus() {
+      const hub = GeoSafeMapping._getCompassHub();
+      let reason = hub.unavailableReason || '';
+      if (!reason) {
+        if (!hub.supported) {
+          reason = 'DeviceOrientationEvent API not supported by this browser.';
+        } else if (hub.permissionState === 'denied') {
+          reason = 'Compass permission denied by user or browser policy.';
+        } else if (hub.permissionState === 'unknown') {
+          reason = 'Tap Location or anywhere on the map to grant iOS compass permission.';
+        } else if (!hub.sensorEventReceived) {
+          reason = 'Waiting for device orientation sensor event (desktop/device may lack magnetometer).';
+        } else if (!hub.absoluteAvailable) {
+          reason = 'Device only emitted relative orientation (no absolute north-referenced compass).';
+        }
+      }
+      return {
+        supported: hub.supported,
+        permissionState: hub.permissionState,
+        sensorEventReceived: hub.sensorEventReceived,
+        absoluteAvailable: hub.absoluteAvailable,
+        rawCompassHeading: hub.rawCompassHeading,
+        hasHeading: Number.isFinite(hub.rawHeading),
+        heading: hub.rawHeading,
+        continuousHeading: hub.continuousHeading,
+        appliedRotationDeg: hub.appliedRotationDeg,
+        lastGpsHeading: hub.lastGpsHeading,
+        lastEventAt: hub.lastEventAt,
+        reason,
+      };
+    },
+
+    _notifyCompassDiagnostics() {
+      const hub = GeoSafeMapping._getCompassHub();
+      if (!hub.diagSubscribers || hub.diagSubscribers.size === 0) return;
+      const status = GeoSafeMapping.getCompassStatus();
+      hub.diagSubscribers.forEach((cb) => {
+        try { cb(status); } catch (_) { }
+      });
+    },
+
+    async requestCompassPermission() {
+      const hub = GeoSafeMapping._getCompassHub();
+      if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') {
+        hub.supported = false;
+        hub.permissionState = 'unsupported';
+        GeoSafeMapping._notifyCompassDiagnostics();
+        return 'unsupported';
+      }
+      if (typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const result = await window.DeviceOrientationEvent.requestPermission();
+          hub.permissionState = result === 'granted' ? 'granted' : 'denied';
+          if (hub.permissionState === 'granted' && hub.subscribers.size > 0) {
+            GeoSafeMapping._ensureCompassListeners();
+          }
+          GeoSafeMapping._notifyCompassDiagnostics();
+          return hub.permissionState;
+        } catch (_) {
+          hub.permissionState = 'denied';
+          GeoSafeMapping._notifyCompassDiagnostics();
+          return 'denied';
+        }
+      }
+      hub.permissionState = 'not_required';
+      if (hub.subscribers.size > 0) {
+        GeoSafeMapping._ensureCompassListeners();
+      }
+      GeoSafeMapping._notifyCompassDiagnostics();
+      return 'not_required';
+    },
+
+    _bindGesturePermissionHook() {
+      const hub = GeoSafeMapping._getCompassHub();
+      if (hub.gestureHookBound || typeof document === 'undefined') return;
+      if (typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') return;
+      if (typeof window.DeviceOrientationEvent.requestPermission !== 'function') return;
+      if (hub.permissionState !== 'unknown') return;
+
+      hub.gestureHookBound = true;
+      const onFirstGesture = () => {
+        document.removeEventListener('pointerdown', onFirstGesture, true);
+        document.removeEventListener('touchend', onFirstGesture, true);
+        document.removeEventListener('click', onFirstGesture, true);
+        hub.gestureHookBound = false;
+        if (hub.permissionState === 'unknown') {
+          GeoSafeMapping.requestCompassPermission().catch(() => {});
+        }
+      };
+      document.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+      document.addEventListener('touchend', onFirstGesture, { capture: true, passive: true });
+      document.addEventListener('click', onFirstGesture, { capture: true, passive: true });
+    },
+
+    _ensureCompassListeners() {
+      const hub = GeoSafeMapping._getCompassHub();
+      if (hub.listening || typeof window === 'undefined') return;
+      if (typeof window.DeviceOrientationEvent === 'undefined') {
+        hub.supported = false;
+        hub.permissionState = 'unsupported';
+        GeoSafeMapping._notifyCompassDiagnostics();
+        return;
+      }
+      // iOS 13+ requires explicit user gesture before DeviceOrientationEvent.requestPermission()
+      if (typeof window.DeviceOrientationEvent.requestPermission === 'function' && hub.permissionState !== 'granted') {
+        GeoSafeMapping._bindGesturePermissionHook();
+        GeoSafeMapping._notifyCompassDiagnostics();
+        return;
+      }
+      if (hub.permissionState === 'unknown') {
+        hub.permissionState = 'not_required';
+      }
+
+      let lastNotifyAt = 0;
+      let lastNotifiedContinuous = null;
+      let lastDiagAt = 0;
+      hub.handler = (event) => {
+        const now = Date.now();
+        hub.sensorEventReceived = true;
+        const parsed = GeoSafeMapping.extractCompassReading(event);
+        if (parsed) {
+          hub.rawCompassHeading = parsed.rawHeading;
+          if (parsed.absoluteAvailable && parsed.heading !== null) {
+            hub.absoluteAvailable = true;
+            hub.unavailableReason = '';
+            hub.rawHeading = parsed.heading;
+            hub.lastEventAt = now;
+            hub.continuousHeading = GeoSafeMapping.computeContinuousAngle(hub.continuousHeading, parsed.heading, 0.35);
+
+            const diff = lastNotifiedContinuous === null ? Infinity : Math.abs(hub.continuousHeading - lastNotifiedContinuous);
+            if (now - lastNotifyAt >= 50 || diff >= 1.5) {
+              lastNotifyAt = now;
+              lastNotifiedContinuous = hub.continuousHeading;
+              hub.subscribers.forEach((cb) => {
+                try {
+                  cb({
+                    heading: hub.rawHeading,
+                    continuousHeading: hub.continuousHeading,
+                    source: 'compass',
+                    updatedAt: now,
+                  });
+                } catch (_) { }
+              });
+            }
+          }
+        }
+        if (now - lastDiagAt >= 150) {
+          lastDiagAt = now;
+          GeoSafeMapping._notifyCompassDiagnostics();
+        }
+      };
+
+      let hasAbsoluteListener = false;
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', hub.handler, true);
+        hasAbsoluteListener = true;
+        // Fallback to standard deviceorientation only if absolute events never arrive
+        setTimeout(() => {
+          if (hub.listening && !hub.absoluteAvailable && hub.handler) {
+            window.addEventListener('deviceorientation', hub.handler, true);
+          }
+        }, 1500);
+      } else {
+        window.addEventListener('deviceorientation', hub.handler, true);
+      }
+      hub.listening = true;
+      hub._hasAbsoluteListener = hasAbsoluteListener;
+
+      if (!hub.cleanupBound) {
+        hub.cleanupBound = true;
+        const stopAll = () => GeoSafeMapping._teardownCompassListeners();
+        window.addEventListener('pagehide', stopAll);
+        window.addEventListener('beforeunload', stopAll);
+        window.addEventListener('geosafe:logout', stopAll);
+      }
+      GeoSafeMapping._notifyCompassDiagnostics();
+    },
+
+    _teardownCompassListeners() {
+      const hub = GeoSafeMapping._getCompassHub();
+      if (!hub.listening || typeof window === 'undefined' || !hub.handler) return;
+      try { window.removeEventListener('deviceorientationabsolute', hub.handler, true); } catch (_) { }
+      try { window.removeEventListener('deviceorientation', hub.handler, true); } catch (_) { }
+      hub.listening = false;
+      hub.handler = null;
+    },
+
+    subscribeCompassHeading(callback) {
+      if (typeof callback !== 'function') return () => { };
+      const hub = GeoSafeMapping._getCompassHub();
+      hub.subscribers.add(callback);
+      GeoSafeMapping._ensureCompassListeners();
+      if (Number.isFinite(hub.rawHeading)) {
+        try {
+          callback({
+            heading: hub.rawHeading,
+            continuousHeading: hub.continuousHeading,
+            source: 'compass',
+            updatedAt: hub.lastEventAt || Date.now(),
+          });
+        } catch (_) { }
+      }
+      return () => {
+        hub.subscribers.delete(callback);
+        if (hub.subscribers.size === 0) {
+          GeoSafeMapping._teardownCompassListeners();
+        }
+      };
+    },
+
+    getMapBearing(map) {
+      if (map && typeof map.getBearing === 'function') {
+        const b = Number(map.getBearing());
+        return Number.isFinite(b) ? b : 0;
+      }
+      return 0;
+    },
+
+    /**
+     * Update an existing Leaflet user marker's directional arrow in-place without recreating the marker.
+     * Accounts for map bearing so the arrow points in the true geographic direction.
+     */
+    updateGpsMarkerHeading(marker, headingDeg, continuousAngleDeg = null, map = null) {
+      if (!marker || typeof marker.getElement !== 'function') return false;
+      const el = marker.getElement();
+      if (!el) return false;
+      const rotator = el.querySelector('.geosafe-gps-arrow-rotator');
+      const dot = el.querySelector('.geosafe-gps-no-heading-dot');
+      if (!rotator) return false;
+      const norm = GeoSafeMapping.normalizeHeading(headingDeg);
+      const hub = GeoSafeMapping._getCompassHub();
+      if (norm === null) {
+        rotator.setAttribute('data-has-heading', 'false');
+        rotator.style.display = 'none';
+        if (dot) dot.style.display = 'block';
+        hub.appliedRotationDeg = null;
+        return false;
+      }
+      const baseAngle = Number.isFinite(Number(continuousAngleDeg)) ? Number(continuousAngleDeg) : norm;
+      const mapBearing = GeoSafeMapping.getMapBearing(map || marker._map);
+      const appliedAngle = baseAngle - mapBearing;
+      rotator.setAttribute('data-has-heading', 'true');
+      rotator.style.display = 'flex';
+      if (dot) dot.style.display = 'none';
+      rotator.style.transform = `rotate(${appliedAngle.toFixed(1)}deg)`;
+      hub.appliedRotationDeg = GeoSafeMapping.normalizeHeading(appliedAngle);
+      return true;
+    },
+
+    isGpsDebugMode() {
+      if (typeof window === 'undefined') return false;
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        if (params.get('debug') === 'gps' || params.get('gpsDebug') === '1') return true;
+        if (window.localStorage && window.localStorage.getItem('geosafe_gps_debug') === '1') return true;
+      } catch (_) { }
+      const host = String(window.location && window.location.hostname || '').toLowerCase();
+      return host === 'localhost' || host === '127.0.0.1';
+    },
+
+    attachCompassDiagnosticsPanel(map) {
+      if (!map || typeof map.getContainer !== 'function' || !GeoSafeMapping.isGpsDebugMode()) return;
+      const container = map.getContainer();
+      if (!container || container.querySelector('.geosafe-gps-diagnostics')) return;
+
+      const panel = document.createElement('div');
+      panel.className = 'geosafe-gps-diagnostics';
+      panel.style.cssText = 'position:absolute;bottom:8px;left:8px;z-index:800;background:rgba(16,29,53,0.9);color:#F8FAFC;font-size:10px;line-height:1.35;padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.18);max-width:255px;pointer-events:auto;font-family:monospace;';
+      container.appendChild(panel);
+
+      const renderDiag = (s) => {
+        const permLabel = s.permissionState === 'granted'
+          ? 'Granted'
+          : s.permissionState === 'denied'
+            ? 'Denied'
+            : s.permissionState === 'not_required'
+              ? 'Not required'
+              : s.permissionState === 'unsupported'
+                ? 'Unsupported'
+                : 'Prompt pending';
+        const lastTime = s.lastEventAt ? new Date(s.lastEventAt).toLocaleTimeString() : 'None';
+        panel.innerHTML = `
+          <div style="font-weight:700;color:#60A5FA;margin-bottom:2px;">GPS &amp; Compass Diagnostics</div>
+          <div>Orientation API: <b>${s.supported ? 'Yes' : 'No'}</b></div>
+          <div>Compass permission: <b>${permLabel}</b></div>
+          <div>Sensor event received: <b>${s.sensorEventReceived ? 'Yes' : 'No'}</b></div>
+          <div>Absolute orientation: <b>${s.absoluteAvailable ? 'Yes' : 'No'}</b></div>
+          <div>Raw compass heading: <b>${s.rawCompassHeading !== null ? `${s.rawCompassHeading.toFixed(1)}°` : 'N/A'}</b></div>
+          <div>Calculated geo heading: <b>${s.heading !== null ? `${s.heading.toFixed(1)}°` : 'N/A'}</b></div>
+          <div>Last sensor update: <b>${lastTime}</b></div>
+          <div>Current GPS heading: <b>${s.lastGpsHeading !== null ? `${s.lastGpsHeading.toFixed(1)}°` : 'N/A'}</b></div>
+          <div>Marker rotation: <b>${s.appliedRotationDeg !== null ? `${s.appliedRotationDeg.toFixed(1)}°` : 'N/A'}</b></div>
+          ${!s.hasHeading && s.reason ? `<div style="color:#FBBF24;margin-top:2px;">${s.reason}</div>` : ''}
+        `;
+      };
+
+      const hub = GeoSafeMapping._getCompassHub();
+      hub.diagSubscribers.add(renderDiag);
+      renderDiag(GeoSafeMapping.getCompassStatus());
+
+      if (typeof map.once === 'function') {
+        map.once('unload', () => {
+          hub.diagSubscribers.delete(renderDiag);
+        });
+      }
+    },
+
+    /**
+     * Resolve genuine heading from live compass first, falling back to GPS movement heading ONLY when moving.
+     */
+    resolveHeadingForReading(reading, markerState = null) {
+      const hub = GeoSafeMapping._getCompassHub();
+      const gpsHeading = reading ? GeoSafeMapping.normalizeHeading(reading.heading) : null;
+      hub.lastGpsHeading = gpsHeading;
+      const compassFresh = Number.isFinite(hub.rawHeading) && (Date.now() - hub.lastEventAt < 15000);
+      if (compassFresh) {
+        return {
+          heading: hub.rawHeading,
+          continuousHeading: hub.continuousHeading,
+          source: 'compass',
+        };
+      }
+      // Fallback to GPS coords.heading ONLY when moving (>= 0.8 m/s) and valid [0, 360]
+      const gpsSpeed = reading && Number.isFinite(Number(reading.speed)) ? Number(reading.speed) : null;
+      const isMoving = gpsSpeed !== null && gpsSpeed >= 0.8;
+      if (gpsHeading !== null && isMoving) {
+        const prevCont = markerState && Number.isFinite(markerState.continuousHeading) ? markerState.continuousHeading : null;
+        const cont = GeoSafeMapping.computeContinuousAngle(prevCont, gpsHeading, 0.5);
+        return {
+          heading: gpsHeading,
+          continuousHeading: cont,
+          source: 'gps-movement',
+        };
+      }
+      return { heading: null, continuousHeading: null, source: 'none' };
+    },
+
+    /**
+     * Render or smoothly update a live GPS marker + accuracy ring + directional heading arrow on any Leaflet map
      * without rebuilding the map or destroying layers unnecessarily.
      *
      * @param {L.Map} map
-     * @param {{ marker: L.Marker|null, accuracyCircle: L.Circle|null }} markerState
-     * @param {{ lat: number, lng: number, accuracy?: number|null, updatedAt?: number, isStale?: boolean }} reading
+     * @param {{ marker: L.Marker|null, accuracyCircle: L.Circle|null, continuousHeading?: number|null }} markerState
+     * @param {{ lat: number, lng: number, accuracy?: number|null, heading?: number|null, speed?: number|null, updatedAt?: number, isStale?: boolean }} reading
      * @param {{ title?: string, zIndexOffset?: number, openPopup?: boolean }} options
      */
     renderLiveGpsMarker(map, markerState, reading, options = {}) {
@@ -1790,6 +2291,14 @@
       const isStale = Boolean(reading.isStale);
       const title = options.title || 'Your Current GPS Location';
       const timeLabel = reading.updatedAt ? new Date(reading.updatedAt).toLocaleTimeString() : new Date().toLocaleTimeString();
+      const resolvedHeading = GeoSafeMapping.resolveHeadingForReading(reading, markerState);
+      if (Number.isFinite(resolvedHeading.continuousHeading)) {
+        markerState.continuousHeading = resolvedHeading.continuousHeading;
+      }
+      const headingLabel = resolvedHeading.heading !== null
+        ? `<span class="block text-[10px] text-[#2563EB] font-semibold">Heading: ${Math.round(resolvedHeading.heading)}° (${resolvedHeading.source === 'compass' ? 'Compass' : 'Movement'})</span>`
+        : '<span class="block text-[10px] text-[#777777]">Direction: Unavailable</span>';
+
       const statusBadge = isStale
         ? '<span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#FFF9E8;color:#8A6800;border:1px solid #FFE872;font-size:10px;font-weight:700;">Stale</span>'
         : '<span style="display:inline-block;padding:1px 6px;border-radius:9999px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;font-size:10px;font-weight:700;">Live</span>';
@@ -1802,45 +2311,74 @@
           </div>
           <span class="block font-mono text-[11px] text-[#555555]">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
           ${accuracy ? `<span class="block text-[10px] text-[#777777]">Accuracy: ±${Math.round(accuracy)}m</span>` : ''}
+          ${headingLabel}
           <span class="block text-[10px] text-[#777777]">Updated ${timeLabel}</span>
         </div>
       `;
 
-      const iconType = isStale ? 'user-stale' : 'user';
-      if (!markerState.marker) {
-        const icon = GeoSafeMapping.createCustomIcon(iconType === 'user-stale' ? 'user' : 'user');
+      const mapHasMarker = markerState.marker && (typeof map.hasLayer !== 'function' || map.hasLayer(markerState.marker));
+      if (!markerState.marker || !mapHasMarker) {
+        if (markerState.marker) {
+          try { map.removeLayer(markerState.marker); } catch (_) { }
+        }
+        const icon = GeoSafeMapping.createCustomIcon('user', {
+          heading: resolvedHeading.continuousHeading,
+          stale: isStale,
+        });
         markerState.marker = L.marker([lat, lng], {
           icon,
           zIndexOffset: options.zIndexOffset || 1000
         }).addTo(map);
         markerState.marker.bindPopup(popupHtml);
+        markerState._lastStale = isStale;
         if (options.openPopup) markerState.marker.openPopup();
       } else {
         markerState.marker.setLatLng([lat, lng]);
         markerState.marker.setPopupContent(popupHtml);
+        if (markerState._lastStale !== isStale) {
+          markerState._lastStale = isStale;
+          markerState.marker.setIcon(GeoSafeMapping.createCustomIcon('user', {
+            heading: resolvedHeading.heading !== null ? resolvedHeading.continuousHeading : null,
+            stale: isStale,
+          }));
+        } else {
+          GeoSafeMapping.updateGpsMarkerHeading(
+            markerState.marker,
+            resolvedHeading.heading,
+            resolvedHeading.continuousHeading,
+            map
+          );
+        }
       }
 
-      if (accuracy !== null) {
-        const ringColor = isStale ? '#D97706' : '#2563EB';
-        const ringFill = isStale ? '#F59E0B' : '#3B82F6';
-        if (!markerState.accuracyCircle) {
-          markerState.accuracyCircle = L.circle([lat, lng], {
-            radius: accuracy,
-            color: ringColor,
-            fillColor: ringFill,
-            fillOpacity: 0.1,
-            weight: 1.5,
-            interactive: false
-          }).addTo(map);
-        } else {
-          markerState.accuracyCircle.setLatLng([lat, lng]);
-          markerState.accuracyCircle.setRadius(accuracy);
-          markerState.accuracyCircle.setStyle({ color: ringColor, fillColor: ringFill });
+      // Bind a single compass subscription per markerState so turning while stationary rotates the arrow immediately
+      if (!markerState._compassUnsub) {
+        markerState._compassUnsub = GeoSafeMapping.subscribeCompassHeading(({ heading, continuousHeading }) => {
+          if (!markerState.marker) return;
+          if (typeof map.hasLayer === 'function' && !map.hasLayer(markerState.marker)) return;
+          markerState.continuousHeading = continuousHeading;
+          GeoSafeMapping.updateGpsMarkerHeading(markerState.marker, heading, continuousHeading, map);
+        });
+        const cleanupMarkerCompass = () => {
+          if (markerState._compassUnsub) {
+            markerState._compassUnsub();
+            markerState._compassUnsub = null;
+          }
+        };
+        if (typeof map.once === 'function') {
+          map.once('unload', cleanupMarkerCompass);
         }
-      } else if (markerState.accuracyCircle) {
+      }
+      GeoSafeMapping.attachCompassDiagnosticsPanel(map);
+      GeoSafeMapping._notifyCompassDiagnostics();
+
+      // Accuracy circle/radius zone removed: keep only the marker's centered pulsing ring animation
+      if (markerState.accuracyCircle) {
         try { map.removeLayer(markerState.accuracyCircle); } catch (_) { }
         markerState.accuracyCircle = null;
       }
+      markerState._smoothedAccuracy = undefined;
+      markerState._lastAppliedRadius = undefined;
     },
 
     /**
@@ -1884,26 +2422,81 @@
       function acceptPosition(pos, sourceSeq) {
         if (!state.active || !pos || !pos.coords) return null;
         if (sourceSeq !== undefined && sourceSeq < state.lastAcceptedSeq) return null;
-        const lat = Number(pos.coords.latitude);
-        const lng = Number(pos.coords.longitude);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        const rawLat = Number(pos.coords.latitude);
+        const rawLng = Number(pos.coords.longitude);
+        if (
+          !Number.isFinite(rawLat) || !Number.isFinite(rawLng) ||
+          rawLat < -90 || rawLat > 90 || rawLng < -180 || rawLng > 180 ||
+          (rawLat === 0 && rawLng === 0)
+        ) {
           return null;
         }
-        const rawTs = Number(pos.timestamp || Date.now());
+        const rawAccuracy = Number.isFinite(Number(pos.coords.accuracy)) && Number(pos.coords.accuracy) > 0
+          ? Number(pos.coords.accuracy)
+          : null;
+        const now = Date.now();
+        const rawTs = Number(pos.timestamp || now);
+        // Reject stale OS-cached timestamps older than staleThresholdMs
+        if (rawTs > 1e12 && now - rawTs > cfg.staleThresholdMs) {
+          return null;
+        }
         if (state.lastReading && rawTs < state.lastReading.timestamp - 2000) {
           return null; // Prevent older cached reading from overwriting newer coordinates
         }
+        // Reject coarse/inaccurate readings when we already have a much better recent fix
+        if (rawAccuracy !== null && rawAccuracy > 1500) {
+          return null;
+        }
+        if (
+          rawAccuracy !== null &&
+          rawAccuracy > 250 &&
+          state.lastReading &&
+          !state.lastReading.isStale &&
+          state.lastReading.accuracy !== null &&
+          state.lastReading.accuracy <= 80 &&
+          now - state.lastReading.updatedAt < 20000
+        ) {
+          return null;
+        }
+
+        const speed = Number.isFinite(Number(pos.coords.speed)) && Number(pos.coords.speed) >= 0
+          ? Number(pos.coords.speed)
+          : null;
+        let lat = rawLat;
+        let lng = rawLng;
+        if (state.lastReading) {
+          const distMeters = GeoSafeMapping.computeDistanceMeters(
+            { lat: state.lastReading.lat, lng: state.lastReading.lng },
+            { lat: rawLat, lng: rawLng }
+          );
+          const dtSec = Math.max(0.1, (rawTs - state.lastReading.timestamp) / 1000);
+          const prevAcc = state.lastReading.accuracy || 15;
+          const curAcc = rawAccuracy || 15;
+          // Reject unrealistic GPS teleportation jumps
+          if (dtSec >= 0.5 && distMeters > prevAcc + curAcc + 60 && distMeters / dtSec > 55) {
+            return null;
+          }
+          // Smooth small GPS noise while stationary/slow; track responsively while moving
+          const noiseRadius = Math.max(4, curAcc * 0.35);
+          const isMoving = (speed !== null && speed >= 0.8) || distMeters > 40;
+          const alpha = isMoving ? (distMeters > 40 ? 1 : 0.75) : (distMeters < noiseRadius ? 0.25 : 0.5);
+          lat = state.lastReading.lat + alpha * (rawLat - state.lastReading.lat);
+          lng = state.lastReading.lng + alpha * (rawLng - state.lastReading.lng);
+        }
+
         if (sourceSeq !== undefined) {
           state.lastAcceptedSeq = sourceSeq;
         }
         const reading = {
           lat,
           lng,
-          accuracy: Number.isFinite(Number(pos.coords.accuracy)) ? Number(pos.coords.accuracy) : null,
+          rawLat,
+          rawLng,
+          accuracy: rawAccuracy,
           heading: Number.isFinite(Number(pos.coords.heading)) ? Number(pos.coords.heading) : null,
-          speed: Number.isFinite(Number(pos.coords.speed)) ? Number(pos.coords.speed) : null,
+          speed,
           timestamp: rawTs,
-          updatedAt: Date.now(),
+          updatedAt: now,
           isStale: false,
         };
         state.lastReading = reading;
@@ -1986,7 +2579,11 @@
         // Request initial GPS position immediately
         fetchCurrentOnce(true);
 
-        // Start watchPosition for movement between 10-second ticks
+        // Start single watchPosition for movement between 10-second ticks
+        if (state.watchId !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+          try { navigator.geolocation.clearWatch(state.watchId); } catch (_) { }
+          state.watchId = null;
+        }
         try {
           state.watchId = navigator.geolocation.watchPosition(
             (pos) => {

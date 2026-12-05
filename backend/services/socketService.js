@@ -231,6 +231,7 @@ function emitNewReport(report) {
 
 function emitPublicVerifiedReport(report) {
   if (!io || !report) return;
+  if (report.source_rescue_id || report.sourceRescueId) return;
   const allowedStatuses = new Set(['verified', 'dispatched', 'responding', 'on_site', 'in_progress', 'resolved']);
   const rawStatus = String(report.rawStatus || report.status || '').toLowerCase();
   if (!allowedStatuses.has(rawStatus) && rawStatus !== 'verified') return;
@@ -469,6 +470,35 @@ function emitIncidentResolved(payload) {
   }
 }
 
+/**
+ * Emit persisted Incident Resolved community notification ONLY to eligible active Resident user rooms.
+ * Never emits to unrestricted global broadcast or Responder-only accounts.
+ */
+function emitIncidentResolvedCommunityNotification(recipientUserIds, payload) {
+  if (!io || !Array.isArray(recipientUserIds) || !recipientUserIds.length || !payload) return 0;
+  const uniqueIds = Array.from(
+    new Set(recipientUserIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+  );
+  if (!uniqueIds.length) return 0;
+
+  const safePayload = {
+    notificationId: payload.notificationId || null,
+    title: payload.title || 'Incident Resolved',
+    message: payload.message || '',
+    category: 'incident',
+    incidentId: payload.incidentId || null,
+    referenceNumber: payload.referenceNumber || null,
+    incidentType: payload.incidentType || 'Incident',
+    location: payload.location || 'Barangay Bayanan',
+    resolvedAt: payload.resolvedAt || new Date().toISOString(),
+  };
+
+  uniqueIds.forEach((uid) => {
+    io.to(`user:${uid}`).emit('incident-resolved-notification', safePayload);
+  });
+  return uniqueIds.length;
+}
+
 async function disconnectUserSockets(userId) {
   if (!io || !userId) return;
   try {
@@ -650,6 +680,8 @@ function emitResponderLocationUpdate(payload) {
   if (io) {
     io.to('role:Administrator')
       .to('role:admin')
+      .to('role:Responder')
+      .to('role:responder')
       .emit('responder:location-updated', entry);
     io.to(`user:${uid}`).emit('responder:location-updated', entry);
   }
@@ -663,6 +695,8 @@ function emitResponderLocationOffline(userId) {
   if (io) {
     io.to('role:Administrator')
       .to('role:admin')
+      .to('role:Responder')
+      .to('role:responder')
       .emit('responder:location-offline', { userId: uid, updatedAt: new Date().toISOString() });
   }
 }
@@ -723,6 +757,47 @@ function getLiveResponderLocations() {
   return Array.from(liveResponderLocations.values());
 }
 
+/**
+ * Emits a password assistance ticket notification exclusively to connected Administrators.
+ * Never includes temporary passwords or sensitive account details.
+ */
+function emitAdminPasswordAssistanceEvent(eventName, payload = {}) {
+  if (!io || !eventName) return;
+  io.to('role:Administrator').to('role:admin').emit(eventName, {
+    ticketId: payload.ticketId || null,
+    ticketReference: payload.ticketReference || null,
+    status: payload.status || null,
+  });
+}
+
+function emitIncidentCategoriesUpdated(payload = {}) {
+  if (!io) return;
+  io.emit('incident_categories_updated', {
+    action: payload.action || 'updated',
+    categoryId: payload.categoryId || null,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+function emitRescueCategoriesUpdated(payload = {}) {
+  if (!io) return;
+  io.emit('rescue_categories_updated', {
+    action: payload.action || 'updated',
+    categoryId: payload.categoryId || null,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+function emitMaintenanceCategoriesUpdated(payload = {}) {
+  if (!io) return;
+  io.emit('maintenance:categories-updated', {
+    kind: payload.kind || 'rescue',
+    action: payload.action || 'updated',
+    categoryId: payload.categoryId || null,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 module.exports = {
   initSocket,
   getIO,
@@ -738,7 +813,12 @@ module.exports = {
   emitRescueOutcomeUpdated,
   emitRescueTransportUpdated,
   emitIncidentResolved,
+  emitIncidentResolvedCommunityNotification,
   emitAdminAnnouncement,
+  emitAdminPasswordAssistanceEvent,
+  emitIncidentCategoriesUpdated,
+  emitRescueCategoriesUpdated,
+  emitMaintenanceCategoriesUpdated,
   emitConversationMessage,
   emitConversationMessagesRead,
   emitConversationAccessUpdated,

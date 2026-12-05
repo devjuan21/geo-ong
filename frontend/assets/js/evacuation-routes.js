@@ -490,28 +490,37 @@ function formatGpsErrorMessage(err) {
 }
 
 function createNavigationUserIcon() {
-  if (!isNavigationActive()) {
-    return GeoSafeMapping.createCustomIcon('user');
-  }
-  const hasHeading = Number.isFinite(lastUserHeading);
-  const rotationStyle = hasHeading ? `transform: rotate(${Math.round(lastUserHeading)}deg);` : '';
-  return L.divIcon({
-    className: 'geosafe-nav-marker',
-    html: `
-      <div class="relative flex items-center justify-center">
-        <span class="animate-ping absolute inline-flex h-8 w-8 rounded-full bg-blue-400 opacity-60"></span>
-        <div class="w-8 h-8 rounded-full bg-[#2563EB] border-2 border-white shadow-lg flex items-center justify-center" style="${rotationStyle}">
-          <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"></path>
-          </svg>
-        </div>
-      </div>
-    `,
-    iconSize: [32, 32],
-    iconAnchor: [16, 16],
-    popupAnchor: [0, -16]
-  });
+  const compass = GeoSafeMapping && typeof GeoSafeMapping.getCompassStatus === 'function'
+    ? GeoSafeMapping.getCompassStatus()
+    : null;
+  const heading = compass && Number.isFinite(compass.continuousHeading)
+    ? compass.continuousHeading
+    : (Number.isFinite(lastUserHeading) ? lastUserHeading : null);
+  return GeoSafeMapping.createCustomIcon('user', { heading });
 }
+
+let evacCompassUnsub = null;
+function ensureEvacCompassSubscription() {
+  if (evacCompassUnsub || !GeoSafeMapping || typeof GeoSafeMapping.subscribeCompassHeading !== 'function') return;
+  evacCompassUnsub = GeoSafeMapping.subscribeCompassHeading(({ heading, continuousHeading }) => {
+    if (userMarker && evacMap && evacMap.hasLayer(userMarker)) {
+      GeoSafeMapping.updateGpsMarkerHeading(userMarker, heading, continuousHeading);
+    }
+  });
+  if (evacMap && typeof GeoSafeMapping.attachCompassDiagnosticsPanel === 'function') {
+    GeoSafeMapping.attachCompassDiagnosticsPanel(evacMap);
+  }
+  if (evacMap && typeof evacMap.once === 'function') {
+    evacMap.once('unload', () => {
+      if (evacCompassUnsub) {
+        evacCompassUnsub();
+        evacCompassUnsub = null;
+      }
+    });
+  }
+}
+
+const evacUserMarkerState = { marker: null, accuracyCircle: null, continuousHeading: null };
 
 /**
  * Render or update Resident's actual GPS location marker and accuracy circle on the map
@@ -527,46 +536,36 @@ function renderUserLocationMarker() {
       evacMap.removeLayer(userAccuracyCircle);
       userAccuracyCircle = null;
     }
+    evacUserMarkerState.marker = null;
+    evacUserMarkerState.accuracyCircle = null;
     return;
   }
 
-  const latLng = [currentUserPosition.lat, currentUserPosition.lng];
-  const userIcon = createNavigationUserIcon();
-  const safeLabel = escapeHtml(currentUserPosition.label || `${currentUserPosition.lat.toFixed(5)}, ${currentUserPosition.lng.toFixed(5)}`);
   const title = hasArrived
     ? 'Arrived at Evacuation Center'
     : isNavigationActive()
     ? 'Your Live GPS Location'
     : 'Your Current GPS Location';
-  const accInfo = Number.isFinite(currentUserPosition.accuracy)
-    ? `<br><span class="text-[10px] text-slate-500">Accuracy: ±${Math.round(currentUserPosition.accuracy)}m</span>`
-    : '';
 
-  if (!userMarker || !evacMap.hasLayer(userMarker)) {
-    userMarker = L.marker(latLng, { icon: userIcon, zIndexOffset: 700 }).addTo(evacMap);
-    userMarker.bindPopup(`<strong>${title}</strong><br><span class="text-xs text-slate-600">${safeLabel}</span>${accInfo}`);
-  } else {
-    userMarker.setLatLng(latLng);
-    userMarker.setIcon(userIcon);
-    userMarker.setPopupContent(`<strong>${title}</strong><br><span class="text-xs text-slate-600">${safeLabel}</span>${accInfo}`);
-  }
-
-  if (Number.isFinite(currentUserPosition.accuracy) && currentUserPosition.accuracy > 0) {
-    const radius = Math.min(currentUserPosition.accuracy, 500);
-    if (!userAccuracyCircle || !evacMap.hasLayer(userAccuracyCircle)) {
-      userAccuracyCircle = L.circle(latLng, {
-        radius,
-        color: '#2563EB',
-        weight: 1,
-        fillColor: '#2563EB',
-        fillOpacity: 0.12,
-        interactive: false
-      }).addTo(evacMap);
-    } else {
-      userAccuracyCircle.setLatLng(latLng);
-      userAccuracyCircle.setRadius(radius);
+  GeoSafeMapping.renderLiveGpsMarker(
+    evacMap,
+    evacUserMarkerState,
+    {
+      lat: currentUserPosition.lat,
+      lng: currentUserPosition.lng,
+      accuracy: currentUserPosition.accuracy,
+      heading: Number.isFinite(lastUserHeading) ? lastUserHeading : null,
+      speed: Number.isFinite(currentUserPosition.speed) ? currentUserPosition.speed : null,
+      updatedAt: currentUserPosition.updatedAt || Date.now(),
+      isStale: Boolean(currentUserPosition.isStale),
+    },
+    {
+      title,
+      zIndexOffset: 700,
     }
-  }
+  );
+  userMarker = evacUserMarkerState.marker;
+  userAccuracyCircle = evacUserMarkerState.accuracyCircle;
 }
 
 function renderRoutePolylines(coordinates) {
@@ -615,7 +614,7 @@ function getCenterCoords(center) {
 
 function isActiveDestinationCenter(center) {
   const status = String((center && center.status) || '').trim().toLowerCase();
-  return status === 'open - accommodating' || status === 'active' || status === 'open';
+  return status === 'open for accommodation' || status === 'open - accommodating' || status === 'open-accommodating';
 }
 
 function isBayananCenter(center) {

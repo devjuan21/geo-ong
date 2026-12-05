@@ -15,7 +15,19 @@ const {
   emitReportVerificationResult,
   emitIncidentResolved,
 } = require('../services/socketService');
+const { readPrivateIdentityPhoto, diagnoseStorageConnectivity } = require('../services/privateStorageService');
+const {
+  buildDateFilterClause: buildAnalyticsDateFilterClause,
+  getComprehensiveAnalytics,
+  getMonthlyIncidentsByCategoryWithComparison,
+  getAnalyticsDrilldown,
+} = require('../services/adminAnalyticsService');
 const { expireDueBroadcasts } = require('../services/broadcastExpirationService');
+const {
+  dispatchVerifiedIncidentEmails,
+  dispatchAdminBroadcastEmails,
+} = require('../services/notificationEmailService');
+const { dispatchIncidentResolvedCommunityBroadcast } = require('../services/incidentResolutionService');
 const { defaultColorForName } = require('../config/advisoryCategories');
 const { getEocLocation } = require('../config/eocConfig');
 
@@ -375,7 +387,7 @@ async function getAdminOverview(req, res) {
 
     // Fetch live evacuation centers for map display if present
     const [evacCenterRows] = await pool.query(
-      `SELECT id, name, address, latitude, longitude, capacity, available_slots, status
+      `SELECT id, name, address, latitude, longitude, status
        FROM evacuation_centers
        WHERE latitude IS NOT NULL AND longitude IS NOT NULL
        ORDER BY name ASC`
@@ -389,8 +401,6 @@ async function getAdminOverview(req, res) {
         address: e.address,
         latitude: Number(e.latitude),
         longitude: Number(e.longitude),
-        capacity: Number(e.capacity || 0),
-        availableSlots: Number(e.available_slots || 0),
         status: e.status || 'Standby',
       }));
 
@@ -464,13 +474,6 @@ async function getAdminStats(req, res) {
       "SELECT COUNT(*) AS count FROM users WHERE role_id = ? AND status = 'active'",
       [ROLE_IDS.RESPONDER]
     );
-    const [evacRows] = await pool.query(
-      'SELECT SUM(capacity) AS total_capacity, SUM(available_slots) AS total_available FROM evacuation_centers'
-    );
-    const totalCapacity = Number(evacRows[0].total_capacity) || 0;
-    const totalAvailable = Number(evacRows[0].total_available) || 0;
-    const occupied = Math.max(0, totalCapacity - totalAvailable);
-    const evacOccupancyPercent = totalCapacity > 0 ? Math.round((occupied / totalCapacity) * 100) : 0;
 
     const [residentRows] = await pool.query(
       'SELECT safety_status, COUNT(*) AS count FROM users WHERE role_id = ? GROUP BY safety_status',
@@ -499,12 +502,6 @@ async function getAdminStats(req, res) {
         totalReports: totalRows[0].count,
         resolvedCount: resolvedRows[0].count,
         respondersCount: responderRows[0].count,
-        evac: {
-          totalCapacity,
-          totalAvailable,
-          occupied,
-          percentage: evacOccupancyPercent,
-        },
         safety: {
           totalResidents,
           safeCount,
@@ -1057,7 +1054,7 @@ async function getAdminReportDetail(req, res) {
       createdAt: att.created_at,
       created_at: att.created_at,
     }));
-    const rescueResidentEvidence = mappedAttachments.filter((a) => a.evidenceType === 'resident_report');
+    const rescueResidentEvidence = mappedAttachments.filter((a) => ['resident_report', 'resident_submission'].includes(a.evidenceType));
     const rescueCompletionEvidence = mappedAttachments.filter((a) => a.evidenceType === 'responder_completion');
 
     const mappedHistory = history.map((h) => ({
@@ -1110,22 +1107,22 @@ async function getAdminReportDetail(req, res) {
       referenceNumber: r.reference_number || `RES-${r.id}`,
       outcome: outcomeRow
         ? {
-            primaryOutcome: outcomeRow.primary_outcome,
-            totalRescued: Number(outcomeRow.total_rescued || 0),
-            firstAidCount: Number(outcomeRow.first_aid_count || 0),
-            hospitalTransportCount: Number(outcomeRow.hospital_transport_count || 0),
-            medicalFacilityCount: Number(outcomeRow.medical_facility_count || 0),
-            evacuationCenterCount: Number(outcomeRow.evacuation_center_count || 0),
-            stillAssistingCount: Number(outcomeRow.still_assisting_count || 0),
-            firstAidActions: outcomeRow.first_aid_actions || '',
-            furtherMedicalRecommended: Boolean(outcomeRow.further_medical_recommended),
-            transportRequired: Boolean(outcomeRow.transport_required),
-            otherDescription: outcomeRow.other_description || '',
-            adminCoordinationRequired: Boolean(outcomeRow.admin_coordination_required),
-            operationalNotes: outcomeRow.operational_notes || '',
-            recordedAt: outcomeRow.recorded_at,
-            updatedAt: outcomeRow.updated_at,
-          }
+          primaryOutcome: outcomeRow.primary_outcome,
+          totalRescued: Number(outcomeRow.total_rescued || 0),
+          firstAidCount: Number(outcomeRow.first_aid_count || 0),
+          hospitalTransportCount: Number(outcomeRow.hospital_transport_count || 0),
+          medicalFacilityCount: Number(outcomeRow.medical_facility_count || 0),
+          evacuationCenterCount: Number(outcomeRow.evacuation_center_count || 0),
+          stillAssistingCount: Number(outcomeRow.still_assisting_count || 0),
+          firstAidActions: outcomeRow.first_aid_actions || '',
+          furtherMedicalRecommended: Boolean(outcomeRow.further_medical_recommended),
+          transportRequired: Boolean(outcomeRow.transport_required),
+          otherDescription: outcomeRow.other_description || '',
+          adminCoordinationRequired: Boolean(outcomeRow.admin_coordination_required),
+          operationalNotes: outcomeRow.operational_notes || '',
+          recordedAt: outcomeRow.recorded_at,
+          updatedAt: outcomeRow.updated_at,
+        }
         : null,
       transports: transportRows.map((t) => ({
         id: t.id,
@@ -1165,12 +1162,13 @@ async function getAdminReportDetail(req, res) {
       gpsAccuracy: rescueLocMeta.gpsAccuracy,
       locationCapturedAt: rescueLocMeta.locationCapturedAt,
       assignmentStatus: rescueAssignmentStatus,
+      hasActiveAssignment: Boolean(latestAssign && ['Assigned', 'Accepted', 'En Route', 'On Scene'].includes(latestAssign.assignment_status)),
       responderLocked: rescueResponderLocked,
       reviewNotesLocked: rescueNotesLocked,
       savedReviewNotes: savedRescueReviewNotes,
       status: r.status,
       rawStatus: r.status,
-      statusLabel: normalizeRescueStatusLabel(r.status),
+      statusLabel: normalizeRescueStatusLabel(r.status, rescueAssignmentStatus),
       filterBucket: mapUnifiedFilterBucket('rescue', r.status),
       assignedTo: latestAssign ? latestAssign.responder_user_id : null,
       assignedResponderName: latestAssign ? latestAssign.responder_name : null,
@@ -1502,6 +1500,13 @@ async function reviewAdminReport(req, res) {
           assignedTo: targetAssignee,
           reason: historyRemark,
         });
+        dispatchIncidentResolvedCommunityBroadcast({
+          incidentId: recordId,
+          referenceNumber: refNum,
+          incidentCategory: current.incident_type,
+          verifiedLocation: current.address || current.location,
+          actorUserId: req.user.id,
+        });
       } else if (targetStatus === 'verified' || isRejection || isClarification) {
         emitReportVerificationResult({
           id: recordId,
@@ -1531,6 +1536,14 @@ async function reviewAdminReport(req, res) {
           status: 'verified',
           rawStatus: 'verified',
         });
+        setImmediate(() => {
+          dispatchVerifiedIncidentEmails({
+            ...current,
+            status: 'verified',
+            is_public: true,
+            verified_at: new Date().toISOString(),
+          }).catch(() => {});
+        });
       }
       return res.json({ message: 'Incident report review saved.', status: targetStatus });
     }
@@ -1557,18 +1570,10 @@ async function reviewAdminReport(req, res) {
     const activeResAssign = resAssignRows.find((a) =>
       ['Assigned', 'Accepted', 'En Route', 'On Scene'].includes(a.assignment_status)
     ) || null;
-    const isAlreadyVerifiedOrAssignedRescue = Boolean(
-      activeResAssign ||
-      ['Assigned', 'Accepted', 'En Route', 'On Scene', 'Completed'].includes(String(current.status || ''))
-    );
-
-    if (action === 'verify' && isAlreadyVerifiedOrAssignedRescue) {
+    if (action === 'verify') {
       await conn.rollback();
-      return res.status(409).json({
-        error: 'This rescue request has already been verified and assigned.',
-        alreadyVerified: true,
-        status: current.status,
-        hasActiveAssignment: Boolean(activeResAssign),
+      return res.status(400).json({
+        error: 'Rescue requests do not require incident verification; active Responders accept and respond directly.',
       });
     }
     const rescueAcceptedOrBeyond = Boolean(
@@ -1736,7 +1741,7 @@ async function reviewAdminReport(req, res) {
               ? Number(currentAssignedResponderId)
               : null,
         });
-      } catch (_) {}
+      } catch (_) { }
     }
     if (targetStatus === 'Completed' && current.status !== 'Completed') {
       emitIncidentResolved({
@@ -2191,20 +2196,43 @@ async function updateAdminUserStatus(req, res) {
   }
 }
 
+function mapDbLocStatusToUi(dbStatus) {
+  const normalized = String(dbStatus || '').trim().toLowerCase();
+  if (normalized === 'verified') return 'verified';
+  if (normalized === 'outside_boundary' || normalized === 'unable_to_verify') return 'unable_to_verify';
+  return 'not_reviewed';
+}
+
 async function reviewResidentLocationVerification(req, res) {
   const targetUserId = parseInt(req.params.id, 10);
   if (!Number.isFinite(targetUserId)) {
     return res.status(400).json({ error: 'Invalid user ID.' });
   }
 
-  const decision = String((req.body && req.body.decision) || '').trim().toLowerCase();
-  const reason = String((req.body && req.body.reason) || '').trim();
+  const rawStatus = String((req.body && req.body.status) || '').trim().toLowerCase();
+  const rawDecision = String((req.body && req.body.decision) || '').trim().toLowerCase();
+  const rawRemarks = String((req.body && (req.body.remarks !== undefined ? req.body.remarks : req.body.reason)) || '').trim();
 
-  if (!['approve', 'reject'].includes(decision)) {
-    return res.status(400).json({ error: 'Decision must be either "approve" or "reject".' });
+  let targetUiStatus = '';
+  if (rawStatus) {
+    if (rawStatus === 'verified') targetUiStatus = 'verified';
+    else if (rawStatus === 'unable_to_verify' || rawStatus === 'outside_boundary') targetUiStatus = 'unable_to_verify';
+    else if (rawStatus === 'not_reviewed' || rawStatus === 'pending_review') targetUiStatus = 'not_reviewed';
+    else {
+      return res.status(400).json({ error: 'Verification status must be Not Reviewed, Verified, or Unable to Verify.' });
+    }
+  } else if (rawDecision) {
+    if (rawDecision === 'approve') targetUiStatus = 'verified';
+    else if (rawDecision === 'reject') targetUiStatus = 'unable_to_verify';
+    else {
+      return res.status(400).json({ error: 'Decision must be either "approve" or "reject".' });
+    }
+  } else {
+    return res.status(400).json({ error: 'Location verification status is required.' });
   }
-  if (!reason || reason.length < 3) {
-    return res.status(400).json({ error: 'A concise reason (minimum 3 characters) is required for manual verification decisions.' });
+
+  if (targetUiStatus === 'unable_to_verify' && (!rawRemarks || rawRemarks.length < 3)) {
+    return res.status(400).json({ error: 'A reason (minimum 3 characters) is required when selecting Unable to Verify.' });
   }
 
   const conn = await pool.getConnection();
@@ -2213,8 +2241,8 @@ async function reviewResidentLocationVerification(req, res) {
 
     const [rows] = await conn.query(
       `SELECT u.id, u.name, u.email, u.role_id,
-              up.verification_status, up.location_verification_status, up.location_verification_method,
-              up.location_review_reason
+              up.id AS profile_id, up.verification_status, up.location_verification_status,
+              up.location_verification_method, up.location_verified_at, up.location_review_reason
        FROM users u
        LEFT JOIN user_profiles up ON up.user_id = u.id
        WHERE u.id = ? LIMIT 1`,
@@ -2232,26 +2260,69 @@ async function reviewResidentLocationVerification(req, res) {
       return res.status(400).json({ error: 'Location verification review applies only to Resident accounts.' });
     }
 
-    const newLocStatus = decision === 'approve' ? 'verified' : 'outside_boundary';
-    const newVerifStatus = decision === 'approve' ? 'Verified Resident' : 'Unverified Resident';
-    const cleanReason = reason.slice(0, 500);
+    const newLocStatus =
+      targetUiStatus === 'verified'
+        ? 'verified'
+        : targetUiStatus === 'unable_to_verify'
+          ? 'outside_boundary'
+          : 'pending_review';
+    const newVerifStatus = targetUiStatus === 'verified' ? 'Verified Resident' : 'Unverified Resident';
+    const newMethod = 'manual_admin';
+    const cleanRemarks = rawRemarks ? rawRemarks.slice(0, 500) : null;
 
-    await conn.query(
-      `UPDATE user_profiles
-       SET location_verification_status = ?,
-           verification_status = ?,
-           location_verification_method = 'manual_admin',
-           location_verified_by = ?,
-           location_verified_at = CURRENT_TIMESTAMP,
-           location_review_reason = ?,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE user_id = ?`,
-      [newLocStatus, newVerifStatus, req.user.id, cleanReason, targetUserId]
+    const alreadySaved = Boolean(
+      target.location_verified_at &&
+      String(target.location_verification_method || '').toLowerCase() === 'manual_admin'
     );
+    const isUnchanged =
+      alreadySaved &&
+      String(target.location_verification_status || '') === newLocStatus &&
+      String(target.location_review_reason || '') === String(cleanRemarks || '');
 
-    const auditAction = decision === 'approve'
-      ? 'RESIDENT_LOCATION_VERIFICATION_APPROVED'
-      : 'RESIDENT_LOCATION_VERIFICATION_REJECTED';
+    if (isUnchanged) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: 'Location verification is already saved with these exact details. No changes were made.',
+      });
+    }
+
+    if (alreadySaved && req.body && req.body.status && req.body.isEdit !== true) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: 'Location verification is already saved. Click Edit Verification to submit a revision.',
+      });
+    }
+
+    if (target.profile_id) {
+      await conn.query(
+        `UPDATE user_profiles
+         SET location_verification_status = ?,
+             verification_status = ?,
+             location_verification_method = ?,
+             location_verified_by = ?,
+             location_verified_at = CURRENT_TIMESTAMP,
+             location_review_reason = ?,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE user_id = ?`,
+        [newLocStatus, newVerifStatus, newMethod, req.user.id, cleanRemarks, targetUserId]
+      );
+    } else {
+      await conn.query(
+        `INSERT INTO user_profiles
+           (user_id, first_name, last_name, barangay, city, province, verification_status,
+            location_verification_status, location_verification_method, location_verified_by,
+            location_verified_at, location_review_reason)
+         VALUES (?, ?, '', 'Barangay Bayanan', 'Muntinlupa City', 'Metro Manila', ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)`,
+        [targetUserId, String(target.name || 'Resident').slice(0, 80), newVerifStatus, newLocStatus, newMethod, req.user.id, cleanRemarks]
+      );
+    }
+
+    const auditAction =
+      targetUiStatus === 'verified'
+        ? 'RESIDENT_LOCATION_VERIFICATION_APPROVED'
+        : targetUiStatus === 'unable_to_verify'
+          ? 'RESIDENT_LOCATION_VERIFICATION_REJECTED'
+          : 'RESIDENT_LOCATION_VERIFICATION_RESET';
 
     await writeAuditLog(conn, {
       userId: req.user.id,
@@ -2267,28 +2338,45 @@ async function reviewResidentLocationVerification(req, res) {
       newValues: {
         verification_status: newVerifStatus,
         location_verification_status: newLocStatus,
-        location_verification_method: 'manual_admin',
+        ui_status: targetUiStatus,
+        location_verification_method: newMethod,
         reviewed_by_admin_id: req.user.id,
-        decision,
-        reason: cleanReason,
+        remarks: cleanRemarks,
       },
       req,
     });
 
     await conn.commit();
+
+    const [updatedRows] = await pool.query(
+      `SELECT up.location_verified_at, verifier.name AS location_verified_by_name
+       FROM user_profiles up
+       LEFT JOIN users verifier ON verifier.id = up.location_verified_by
+       WHERE up.user_id = ? LIMIT 1`,
+      [targetUserId]
+    );
+    const updatedMeta = updatedRows[0] || {};
+
     return res.json({
-      message: decision === 'approve'
-        ? 'Resident location verification approved.'
-        : 'Resident location verification rejected.',
+      message:
+        targetUiStatus === 'verified'
+          ? 'Barangay address marked as Verified.'
+          : targetUiStatus === 'unable_to_verify'
+            ? 'Barangay address marked as Unable to Verify.'
+            : 'Barangay address verification reset to Not Reviewed.',
       resident: {
         id: target.id,
         name: target.name,
         email: target.email,
         verificationStatus: newVerifStatus,
         locationVerificationStatus: newLocStatus,
-        locationVerificationMethod: 'manual_admin',
+        locationVerificationUiStatus: targetUiStatus,
+        locationVerificationMethod: newMethod,
         locationVerifiedBy: req.user.id,
-        locationReviewReason: cleanReason,
+        locationVerifiedByName: updatedMeta.location_verified_by_name || req.user.name || null,
+        locationVerifiedAt: updatedMeta.location_verified_at || new Date().toISOString(),
+        locationReviewReason: cleanRemarks || '',
+        isSaved: true,
       },
     });
   } catch (err) {
@@ -2947,10 +3035,12 @@ async function createResidentAccount(req, res) {
 
 async function getBroadcastCategories(req, res) {
   try {
+    const includeInactive = String(req.query.includeInactive || '').toLowerCase() === 'true';
+    const whereSql = includeInactive ? '' : 'WHERE is_active = TRUE';
     const [rows] = await pool.query(
       `SELECT id, name, slug, badge_color, priority, description, is_active
        FROM broadcast_categories
-       WHERE is_active = TRUE
+       ${whereSql}
        ORDER BY priority ASC, name ASC`
     );
     return res.json({ categories: rows });
@@ -3055,8 +3145,8 @@ async function getEmergencyBroadcasts(req, res) {
         expirationDurationMinutes: b.expiration_duration_minutes ? Number(b.expiration_duration_minutes) : null,
         expirationDurationLabel: b.expiration_duration_minutes
           ? (Number(b.expiration_duration_minutes) % 60 === 0
-              ? `${Number(b.expiration_duration_minutes) / 60} ${Number(b.expiration_duration_minutes) / 60 === 1 ? 'hour' : 'hours'}`
-              : `${Number(b.expiration_duration_minutes)} min`)
+            ? `${Number(b.expiration_duration_minutes) / 60} ${Number(b.expiration_duration_minutes) / 60 === 1 ? 'hour' : 'hours'}`
+            : `${Number(b.expiration_duration_minutes)} min`)
           : null,
         expiresAt: b.expires_at,
         expiredAt: b.expired_at || null,
@@ -3434,6 +3524,10 @@ async function createEmergencyBroadcast(req, res) {
 
     emitAlertBroadcast(broadcastPayload);
 
+    setImmediate(() => {
+      dispatchAdminBroadcastEmails(broadcastPayload, uniqueRecipientIds).catch(() => {});
+    });
+
     if (idempCacheKey) {
       broadcastIdempotencyCache.set(idempCacheKey, { ts: Date.now(), payload: broadcastPayload });
     }
@@ -3444,7 +3538,12 @@ async function createEmergencyBroadcast(req, res) {
     });
   } catch (err) {
     await conn.rollback();
-    console.error('[Admin API] createEmergencyBroadcast failed:', err.message);
+    console.error('[Admin API] createEmergencyBroadcast failed:', {
+      code: err.code,
+      constraint: err.constraint,
+      detail: err.detail,
+      message: err.message,
+    });
     if (err.code === '23514' || err.code === '23502' || err.code === '22P02') {
       return res.status(400).json({ error: 'Invalid broadcast field value. Please verify category, target scope, and message fields.' });
     }
@@ -3578,74 +3677,7 @@ function addDaysYmd(ymd, deltaDays) {
 }
 
 function buildDateFilterClause(period, from, to, dateColumn = 'created_at') {
-  const manilaToday = getManilaDateParts(new Date());
-  if (period === 'today') {
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${manilaToday.ymd}T00:00:00+08:00`, `${manilaToday.ymd}T23:59:59.999+08:00`],
-      startYmd: manilaToday.ymd,
-      endYmd: manilaToday.ymd,
-    };
-  }
-  if (period === '7d') {
-    const startYmd = addDaysYmd(manilaToday.ymd, -6);
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${startYmd}T00:00:00+08:00`, `${manilaToday.ymd}T23:59:59.999+08:00`],
-      startYmd,
-      endYmd: manilaToday.ymd,
-    };
-  }
-  if (period === '30d') {
-    const startYmd = addDaysYmd(manilaToday.ymd, -29);
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${startYmd}T00:00:00+08:00`, `${manilaToday.ymd}T23:59:59.999+08:00`],
-      startYmd,
-      endYmd: manilaToday.ymd,
-    };
-  }
-  if (period === 'this_month') {
-    const startYmd = `${manilaToday.year}-${String(manilaToday.month).padStart(2, '0')}-01`;
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${startYmd}T00:00:00+08:00`, `${manilaToday.ymd}T23:59:59.999+08:00`],
-      startYmd,
-      endYmd: manilaToday.ymd,
-    };
-  }
-  if (period === 'last_month') {
-    const prevMonthDate = new Date(Date.UTC(manilaToday.year, manilaToday.month - 2, 1));
-    const lastDayPrevMonth = new Date(Date.UTC(manilaToday.year, manilaToday.month - 1, 0));
-    const startYmd = `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
-    const endYmd = `${lastDayPrevMonth.getUTCFullYear()}-${String(lastDayPrevMonth.getUTCMonth() + 1).padStart(2, '0')}-${String(lastDayPrevMonth.getUTCDate()).padStart(2, '0')}`;
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${startYmd}T00:00:00+08:00`, `${endYmd}T23:59:59.999+08:00`],
-      startYmd,
-      endYmd,
-    };
-  }
-  if (period === 'this_year') {
-    const startYmd = `${manilaToday.year}-01-01`;
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${startYmd}T00:00:00+08:00`, `${manilaToday.ymd}T23:59:59.999+08:00`],
-      startYmd,
-      endYmd: manilaToday.ymd,
-    };
-  }
-  if (period === 'custom' && from && to) {
-    const safeFrom = String(from).slice(0, 10);
-    const safeTo = String(to).slice(0, 10);
-    return {
-      clause: `${dateColumn} >= ? AND ${dateColumn} <= ?`,
-      params: [`${safeFrom}T00:00:00+08:00`, `${safeTo}T23:59:59.999+08:00`],
-      startYmd: safeFrom <= safeTo ? safeFrom : safeTo,
-      endYmd: safeFrom <= safeTo ? safeTo : safeFrom,
-    };
-  }
-  return { clause: '1=1', params: [], startYmd: null, endYmd: null };
+  return buildAnalyticsDateFilterClause(period, from, to, dateColumn);
 }
 
 /**
@@ -3659,18 +3691,19 @@ const CANONICAL_DISASTER_CATEGORIES = [
   'Structural / Wall Collapse',
   'Fire Outbreak',
   'Severe Drainage Overflow',
+  'Other Disaster Hazard',
 ];
 
 function normalizeCanonicalDisasterCategory(rawName) {
   const s = String(rawName || '').trim().toLowerCase();
   if (!s) return null;
-  if (s.includes('flood')) return 'Flooding / Rising Water';
+  if (s.includes('flood') || s.includes('rising water')) return 'Flooding / Rising Water';
   if (s.includes('fallen tree') || s.includes('road obstruction') || s.includes('blocked road')) return 'Fallen Tree / Road Obstruction';
-  if (s.includes('electrical') || s.includes('power line') || s.includes('power cable') || s.includes('utility')) return 'Downed Electrical Power Cable';
+  if (s.includes('electrical') || s.includes('power line') || s.includes('power cable')) return 'Downed Electrical Power Cable';
   if (s.includes('structural') || s.includes('collapse')) return 'Structural / Wall Collapse';
   if (s.includes('fire')) return 'Fire Outbreak';
   if (s.includes('drainage')) return 'Severe Drainage Overflow';
-  return null;
+  return 'Other Disaster Hazard';
 }
 
 async function getReportCategoryDistribution(dateFilter = { clause: '1=1', params: [] }) {
@@ -3714,126 +3747,8 @@ async function getReportCategoryDistribution(dateFilter = { clause: '1=1', param
 
 async function getAdminAnalytics(req, res) {
   try {
-    const period = String(req.query.period || 'all').toLowerCase();
-    const { from, to } = req.query;
-
-    const repDateFilter = buildDateFilterClause(period, from, to, 'r.created_at');
-    const resqDateFilter = buildDateFilterClause(period, from, to, 'created_at');
-
-    const categoryDistribution = await getReportCategoryDistribution(repDateFilter);
-    const totalReports = categoryDistribution.totalReports;
-    const categories = categoryDistribution.categories;
-
-    const [[resqCountRow]] = await pool.query(
-      `SELECT COUNT(*) AS count FROM rescue_requests WHERE ${resqDateFilter.clause}`,
-      resqDateFilter.params
-    );
-    const totalRescues = Number((resqCountRow && resqCountRow.count) || 0);
-
-    const [statuses] = await pool.query(
-      `SELECT r.status, COUNT(DISTINCT r.id)::int AS count
-       FROM reports r
-       WHERE ${repDateFilter.clause}
-       GROUP BY r.status`,
-      repDateFilter.params
-    );
-
-    const [dailyRows] = await pool.query(
-      `SELECT TO_CHAR(r.created_at AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD') AS date_key,
-              COUNT(DISTINCT r.id)::int AS count
-       FROM reports r
-       WHERE ${repDateFilter.clause}
-       GROUP BY date_key
-       ORDER BY date_key ASC`,
-      repDateFilter.params
-    );
-
-    const dailyCountMap = new Map(dailyRows.map((row) => [String(row.date_key), Number(row.count || 0)]));
-    let dailyTrends = [];
-    if (dailyRows.length > 0) {
-      const rangeStart = repDateFilter.startYmd || String(dailyRows[0].date_key);
-      const rangeEnd = repDateFilter.endYmd || getManilaDateParts(new Date()).ymd;
-      let cursor = rangeStart;
-      let guard = 0;
-      while (cursor <= rangeEnd && guard < 366) {
-        dailyTrends.push({
-          date: cursor,
-          count: dailyCountMap.get(cursor) || 0,
-        });
-        cursor = addDaysYmd(cursor, 1);
-        guard++;
-      }
-    }
-
-    const monthExpr = pool.isPostgres
-      ? "TO_CHAR(created_at, 'YYYY-MM')"
-      : "DATE_FORMAT(created_at, '%Y-%m')";
-    const since12Months = new Date();
-    since12Months.setMonth(since12Months.getMonth() - 12);
-    const [monthlyTrends] = await pool.query(
-      `SELECT ${monthExpr} AS month_label, COUNT(*) AS count
-       FROM reports
-       WHERE created_at >= ?
-       GROUP BY month_label
-       ORDER BY month_label ASC`,
-      [since12Months]
-    );
-
-    const [locations] = await pool.query(
-      `SELECT COALESCE(NULLIF(r.address, ''), 'Barangay Bayanan') AS location_name, COUNT(DISTINCT r.id)::int AS count
-       FROM reports r
-       WHERE ${repDateFilter.clause}
-       GROUP BY location_name
-       ORDER BY count DESC
-       LIMIT 8`,
-      repDateFilter.params
-    );
-
-    const [[incAssignRow]] = await pool.query(
-      `SELECT 
-         COUNT(DISTINCT report_id) AS total_assignments,
-         COUNT(DISTINCT CASE WHEN assignment_status IN ('Assigned', 'Accepted', 'En Route', 'On Scene') THEN report_id END) AS active_assignments,
-         COUNT(DISTINCT CASE WHEN assignment_status = 'Completed' THEN report_id END) AS completed_assignments
-       FROM incident_assignments`
-    );
-
-    const [[resAssignRow]] = await pool.query(
-      `SELECT 
-         COUNT(DISTINCT rescue_id) AS total_assignments,
-         COUNT(DISTINCT CASE WHEN assignment_status IN ('Assigned', 'Accepted', 'En Route', 'On Scene') THEN rescue_id END) AS active_assignments,
-         COUNT(DISTINCT CASE WHEN assignment_status = 'Completed' THEN rescue_id END) AS completed_assignments
-       FROM rescue_assignments`
-    );
-
-    const totalAssignments =
-      Number((incAssignRow && incAssignRow.total_assignments) || 0) +
-      Number((resAssignRow && resAssignRow.total_assignments) || 0);
-    const activeAssignments =
-      Number((incAssignRow && incAssignRow.active_assignments) || 0) +
-      Number((resAssignRow && resAssignRow.active_assignments) || 0);
-    const completedAssignments =
-      Number((incAssignRow && incAssignRow.completed_assignments) || 0) +
-      Number((resAssignRow && resAssignRow.completed_assignments) || 0);
-
-    return res.json({
-      period,
-      summary: {
-        totalReports,
-        totalRescues,
-        totalEvents: totalReports + totalRescues,
-        totalAssignments,
-        activeAssignments,
-        completedAssignments,
-      },
-      categories,
-      categoryDistribution,
-      severities: [],
-      statuses,
-      rescuePriorities: [],
-      dailyTrends,
-      monthlyTrends,
-      locations,
-    });
+    const payload = await getComprehensiveAnalytics(req.query || {});
+    return res.json(payload);
   } catch (err) {
     console.error('[Admin API] getAdminAnalytics failed:', err.message);
     return res.status(503).json({ error: 'Unable to aggregate analytics from database.' });
@@ -3842,99 +3757,21 @@ async function getAdminAnalytics(req, res) {
 
 async function getMonthlyIncidentsByCategory(req, res) {
   try {
-    const manilaNow = getManilaDateParts(new Date());
-    const requestedYear = Number(req.query.year);
-    const year = Number.isInteger(requestedYear) && requestedYear >= 2000 && requestedYear <= 2100
-      ? requestedYear
-      : manilaNow.year;
-
-    const [yearRows] = await pool.query(
-      `SELECT DISTINCT EXTRACT(YEAR FROM created_at AT TIME ZONE 'Asia/Manila')::int AS yr
-       FROM reports
-       ORDER BY yr DESC`
-    );
-    const availableYearsSet = new Set(yearRows.map((r) => Number(r.yr)).filter(Number.isFinite));
-    availableYearsSet.add(manilaNow.year);
-    availableYearsSet.add(year);
-    const availableYears = Array.from(availableYearsSet).sort((a, b) => b - a);
-
-    const [catRows] = await pool.query(
-      'SELECT id, name FROM incident_categories ORDER BY id ASC'
-    );
-    const categoryOrder = [];
-    const seenCats = new Set();
-    catRows.forEach((c) => {
-      const normalized = normalizeCanonicalDisasterCategory(c.name) || String(c.name || '').trim();
-      if (normalized && !seenCats.has(normalized)) {
-        seenCats.add(normalized);
-        categoryOrder.push(normalized);
-      }
-    });
-
-    const [monthlyRows] = await pool.query(
-      `SELECT
-         EXTRACT(MONTH FROM r.created_at AT TIME ZONE 'Asia/Manila')::int AS month_num,
-         COALESCE(NULLIF(TRIM(r.incident_type), ''), ic.name, 'Uncategorized') AS raw_category,
-         COUNT(DISTINCT r.id)::int AS count
-       FROM reports r
-       LEFT JOIN incident_categories ic ON ic.id = r.category_id
-       WHERE EXTRACT(YEAR FROM r.created_at AT TIME ZONE 'Asia/Manila')::int = ?
-       GROUP BY month_num, COALESCE(NULLIF(TRIM(r.incident_type), ''), ic.name, 'Uncategorized')
-       ORDER BY month_num ASC`,
-      [year]
-    );
-
-    const monthMaps = Array.from({ length: 12 }, () => new Map());
-    monthlyRows.forEach((row) => {
-      const mIdx = Number(row.month_num) - 1;
-      const count = Number(row.count || 0);
-      if (mIdx < 0 || mIdx >= 12 || count <= 0) return;
-      const cat = normalizeCanonicalDisasterCategory(row.raw_category) || String(row.raw_category || 'Uncategorized').trim();
-      if (!seenCats.has(cat)) {
-        seenCats.add(cat);
-        categoryOrder.push(cat);
-      }
-      monthMaps[mIdx].set(cat, (monthMaps[mIdx].get(cat) || 0) + count);
-    });
-
-    const MONTH_NAMES = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    const MONTH_SHORT = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-
-    let totalYearReports = 0;
-    const months = MONTH_NAMES.map((fullName, idx) => {
-      const map = monthMaps[idx];
-      let total = 0;
-      const segments = categoryOrder.map((cat) => {
-        const count = map.get(cat) || 0;
-        total += count;
-        return { category: cat, count };
-      });
-      totalYearReports += total;
-      return {
-        monthIndex: idx + 1,
-        monthLabel: MONTH_SHORT[idx],
-        monthFullName: fullName,
-        total,
-        segments,
-      };
-    });
-
-    return res.json({
-      year,
-      availableYears,
-      categories: categoryOrder,
-      months,
-      totalYearReports,
-    });
+    const payload = await getMonthlyIncidentsByCategoryWithComparison(req.query || {});
+    return res.json(payload);
   } catch (err) {
     console.error('[Admin API] getMonthlyIncidentsByCategory failed:', err.message);
     return res.status(503).json({ error: 'Unable to aggregate monthly incident categories from database.' });
+  }
+}
+
+async function getAdminAnalyticsDrilldown(req, res) {
+  try {
+    const payload = await getAnalyticsDrilldown(req.query || {});
+    return res.json(payload);
+  } catch (err) {
+    console.error('[Admin API] getAdminAnalyticsDrilldown failed:', err.message);
+    return res.status(503).json({ error: 'Unable to load filtered analytics records.' });
   }
 }
 
@@ -4048,7 +3885,7 @@ async function exportAdminAnalyticsCsv(req, res) {
 async function getAdminSystemSettings(req, res) {
   try {
     const [settingsRows] = await pool.query(
-      'SELECT id, setting_key, category, setting_value, description, is_protected, updated_at FROM system_settings ORDER BY category, setting_key'
+      "SELECT id, setting_key, category, setting_value, description, is_protected, updated_at FROM system_settings WHERE setting_key <> 'gps_accuracy_threshold_meters' ORDER BY category, setting_key"
     );
 
     const startPing = Date.now();
@@ -4072,6 +3909,43 @@ async function getAdminSystemSettings(req, res) {
        LIMIT 10`
     );
 
+    const [[usersCountRow]] = await pool.query(
+      `SELECT COUNT(*) AS total_accounts,
+              SUM(CASE WHEN LOWER(COALESCE(account_status, status, 'active')) = 'active' THEN 1 ELSE 0 END) AS active_accounts
+       FROM users`
+    );
+
+    let openPasswordTickets = 0;
+    try {
+      const [[ticketsRow]] = await pool.query(
+        "SELECT COUNT(*) AS count FROM password_assistance_tickets WHERE LOWER(COALESCE(status, 'pending_review')) IN ('pending', 'pending_review', 'open')"
+      );
+      openPasswordTickets = Number((ticketsRow && ticketsRow.count) || 0);
+    } catch (_) {
+      openPasswordTickets = 0;
+    }
+
+    let lastAuditAt = null;
+    let auditEvents24h = 0;
+    try {
+      const [[auditRow]] = await pool.query(
+        'SELECT MAX(created_at) AS last_audit_at, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS events_24h FROM audit_logs',
+        [since24Hours]
+      );
+      lastAuditAt = (auditRow && auditRow.last_audit_at) || null;
+      auditEvents24h = Number((auditRow && auditRow.events_24h) || 0);
+    } catch (_) {
+      lastAuditAt = null;
+      auditEvents24h = 0;
+    }
+
+    const storageDiag = await diagnoseStorageConnectivity().catch((err) => ({
+      configured: false,
+      mode: 'unavailable',
+      category: 'DIAGNOSTIC_ERROR',
+      message: err.message || 'Storage diagnostic failed',
+    }));
+
     return res.json({
       settings: settingsRows,
       health: {
@@ -4084,6 +3958,20 @@ async function getAdminSystemSettings(req, res) {
       securityStats: {
         failedLogins24h: Number((failedLoginsRow && failedLoginsRow.count) || 0),
         successLogins24h: Number((successLoginsRow && successLoginsRow.count) || 0),
+      },
+      diagnostics: {
+        storage: {
+          configured: Boolean(storageDiag.configured),
+          mode: storageDiag.mode || 'unknown',
+          bucket: storageDiag.bucket || null,
+          category: storageDiag.category || 'UNKNOWN',
+          message: storageDiag.message || '',
+        },
+        totalAccounts: Number((usersCountRow && usersCountRow.total_accounts) || 0),
+        activeAccounts: Number((usersCountRow && usersCountRow.active_accounts) || 0),
+        openPasswordTickets,
+        auditEvents24h,
+        lastAuditAt,
       },
       recentSecurityEvents,
     });
@@ -4100,6 +3988,9 @@ async function updateAdminSystemSetting(req, res) {
 
   if (!key) {
     return res.status(400).json({ error: 'Setting key is required.' });
+  }
+  if (key === 'gps_accuracy_threshold_meters') {
+    return res.status(410).json({ error: 'Setting "gps_accuracy_threshold_meters" is obsolete and no longer used.' });
   }
   if (key === 'eoc_latitude') {
     const num = Number(value);
@@ -4545,6 +4436,14 @@ async function closeAdminIncident(req, res) {
       actorUserId: req.user.id,
       reason: trimmedReason,
     });
+    dispatchIncidentResolvedCommunityBroadcast({
+      incidentId: recordId,
+      referenceNumber: refNum,
+      incidentCategory: current.incident_type,
+      verifiedLocation: current.address || current.location,
+      resolvedAt,
+      actorUserId: req.user.id,
+    });
 
     return res.json({
       message: 'Incident report closed successfully.',
@@ -4672,7 +4571,7 @@ async function createAdminFacility(req, res) {
     await conn.commit();
     return res.status(201).json({ success: true, facility: createdRows[0] });
   } catch (err) {
-    await conn.rollback().catch(() => {});
+    await conn.rollback().catch(() => { });
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A facility with this name already exists.' });
     }
@@ -4820,7 +4719,7 @@ async function updateAdminFacility(req, res) {
       facility: updatedRows[0],
     });
   } catch (err) {
-    await conn.rollback().catch(() => {});
+    await conn.rollback().catch(() => { });
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A facility with this name already exists.' });
     }
@@ -4831,7 +4730,123 @@ async function updateAdminFacility(req, res) {
   }
 }
 
+/**
+ * GET /api/admin/users/:id/identity-documents
+ * Admin-only metadata check for a Resident's submitted identity documents.
+ */
+async function getUserIdentityDocuments(req, res) {
+  try {
+    const userId = Number(req.params.id);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+
+    const [userRows] = await pool.query(
+      `SELECT u.id, u.role_id, u.role,
+              up.street_address, up.barangay, up.city,
+              up.location_verification_status, up.location_verification_method,
+              up.location_verified_at, up.location_verified_by, up.location_review_reason,
+              verifier.name AS location_verified_by_name
+         FROM users u
+         LEFT JOIN user_profiles up ON up.user_id = u.id
+         LEFT JOIN users verifier ON verifier.id = up.location_verified_by
+        WHERE u.id = ? LIMIT 1`,
+      [userId]
+    );
+    if (!userRows.length) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    const targetUser = userRows[0];
+    const [docRows] = await pool.query(
+      `SELECT id, id_photo_path, selfie_photo_path, submitted_at
+         FROM resident_verification_applications
+        WHERE user_id = ?
+        ORDER BY submitted_at DESC, id DESC
+        LIMIT 1`,
+      [userId]
+    );
+
+    const doc = docRows[0] || null;
+    return res.json({
+      userId,
+      isResident: Number(targetUser.role_id) === ROLE_IDS.RESIDENT || String(targetUser.role || '').toLowerCase() === 'resident',
+      hasIdPhoto: Boolean(doc && doc.id_photo_path),
+      hasSelfiePhoto: Boolean(doc && doc.selfie_photo_path),
+      submittedAt: doc ? doc.submitted_at : null,
+      registeredAddress: {
+        streetAddress: targetUser.street_address || '',
+        barangay: targetUser.barangay || '',
+        city: targetUser.city || '',
+      },
+      locationVerification: {
+        status: mapDbLocStatusToUi(targetUser.location_verification_status),
+        rawStatus: targetUser.location_verification_status || 'pending_review',
+        method: targetUser.location_verification_method || 'none',
+        verifiedAt: targetUser.location_verified_at || null,
+        verifiedBy: targetUser.location_verified_by || null,
+        verifiedByName: targetUser.location_verified_by_name || null,
+        remarks: targetUser.location_review_reason || '',
+        isSaved: Boolean(
+          targetUser.location_verified_at &&
+          String(targetUser.location_verification_method || '').toLowerCase() === 'manual_admin'
+        ),
+      },
+    });
+  } catch (err) {
+    console.error('[Admin] getUserIdentityDocuments error:', err.message);
+    return res.status(500).json({ error: 'Failed to load identity document metadata.' });
+  }
+}
+
+/**
+ * GET /api/admin/users/:id/identity-documents/:type
+ * Admin-only private stream of a Resident's Barangay Address ID ('id') or Selfie ('selfie').
+ */
+async function getUserIdentityDocumentPhoto(req, res) {
+  try {
+    const userId = Number(req.params.id);
+    const photoType = String(req.params.type || '').trim().toLowerCase();
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ error: 'Invalid user ID.' });
+    }
+    if (photoType !== 'id' && photoType !== 'selfie') {
+      return res.status(400).json({ error: 'Invalid document type. Must be id or selfie.' });
+    }
+
+    const [docRows] = await pool.query(
+      `SELECT id_photo_path, id_photo_mime, selfie_photo_path, selfie_photo_mime
+         FROM resident_verification_applications
+        WHERE user_id = ?
+        ORDER BY submitted_at DESC, id DESC
+        LIMIT 1`,
+      [userId]
+    );
+    if (!docRows.length) {
+      return res.status(404).json({ error: 'No identity documents found for this account.' });
+    }
+
+    const doc = docRows[0];
+    const storageRef = photoType === 'id' ? doc.id_photo_path : doc.selfie_photo_path;
+    const expectedMime = photoType === 'id' ? doc.id_photo_mime : doc.selfie_photo_mime;
+    if (!storageRef) {
+      return res.status(404).json({ error: 'Requested identity document is unavailable.' });
+    }
+
+    const { buffer, mimeType } = await readPrivateIdentityPhoto(storageRef);
+    res.setHeader('Content-Type', mimeType || expectedMime || 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.send(buffer);
+  } catch (err) {
+    console.error('[Admin] getUserIdentityDocumentPhoto error:', err.message);
+    return res.status(err.statusCode || 404).json({ error: 'Identity document could not be loaded.' });
+  }
+}
+
 module.exports = {
+  getUserIdentityDocuments,
+  getUserIdentityDocumentPhoto,
   getAdminOverview,
   getAdminStats,
   getVulnerableResidents,
@@ -4856,6 +4871,7 @@ module.exports = {
   createBroadcastCategory,
   getAdminAnalytics,
   getMonthlyIncidentsByCategory,
+  getAdminAnalyticsDrilldown,
   exportAdminAnalyticsCsv,
   buildDateFilterClause,
   getReportCategoryDistribution,

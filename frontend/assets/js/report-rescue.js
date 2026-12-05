@@ -26,6 +26,129 @@ let rescueGpsAutoAttempted = false;
 let rescueLocAutoFilled = false;
 let rescuePhotoBase64 = null;
 
+let incidentCatsFetchInFlight = null;
+let rescueCatsFetchInFlight = null;
+
+async function loadDynamicIncidentCategories() {
+  const apiBase = window.geoSafeStore?.config?.API_BASE_URL || '/api';
+  const repSelect = document.getElementById('rep-type');
+  const repErrEl = document.getElementById('rep-category-error');
+  if (!repSelect) return;
+  if (incidentCatsFetchInFlight) return incidentCatsFetchInFlight;
+
+  incidentCatsFetchInFlight = (async () => {
+    if (repErrEl) repErrEl.classList.add('hidden');
+    if (!repSelect.options.length || repSelect.options[0]?.textContent === 'Unable to load incident categories') {
+      repSelect.innerHTML = '<option value="" disabled selected>Loading incident categories...</option>';
+    }
+    try {
+      const resp = await fetch(`${apiBase}/incident-categories?_=${Date.now()}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && Array.isArray(data.categories)) {
+        const currentVal = repSelect.value;
+        if (data.categories.length === 0) {
+          repSelect.innerHTML = '<option value="" disabled selected>No active incident categories available</option>';
+          repSelect.value = '';
+        } else {
+          repSelect.innerHTML = '<option value="" disabled selected>Select category...</option>';
+          data.categories.forEach((cat) => {
+            const opt = document.createElement('option');
+            opt.value = cat.name;
+            opt.textContent = cat.name;
+            opt.dataset.categoryId = String(cat.id || '');
+            repSelect.appendChild(opt);
+          });
+          if (currentVal && data.categories.some((c) => c.name === currentVal)) {
+            repSelect.value = currentVal;
+          } else {
+            repSelect.value = '';
+          }
+        }
+        if (typeof updateReportSubmitState === 'function') updateReportSubmitState();
+      } else {
+        repSelect.innerHTML = '<option value="" disabled selected>Unable to load incident categories</option>';
+        if (repErrEl) repErrEl.classList.remove('hidden');
+      }
+    } catch (err) {
+      console.warn('[Report/Rescue] Could not load dynamic incident categories:', err.message);
+      repSelect.innerHTML = '<option value="" disabled selected>Unable to load incident categories</option>';
+      if (repErrEl) repErrEl.classList.remove('hidden');
+    } finally {
+      incidentCatsFetchInFlight = null;
+    }
+  })();
+
+  return incidentCatsFetchInFlight;
+}
+
+async function loadDynamicRescueCategories() {
+  const apiBase = window.geoSafeStore?.config?.API_BASE_URL || '/api';
+  const resSelect = document.getElementById('res-type');
+  const resErrEl = document.getElementById('res-category-error');
+  if (!resSelect) return;
+  if (rescueCatsFetchInFlight) return rescueCatsFetchInFlight;
+
+  rescueCatsFetchInFlight = (async () => {
+    if (resErrEl) resErrEl.classList.add('hidden');
+    if (!resSelect.options.length || resSelect.options[0]?.textContent === 'Unable to load rescue categories') {
+      resSelect.innerHTML = '<option value="" disabled selected>Loading rescue categories...</option>';
+    }
+    try {
+      const resp = await fetch(`${apiBase}/rescue-categories?_=${Date.now()}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && Array.isArray(data.categories)) {
+        const currentVal = resSelect.value;
+        if (data.categories.length === 0) {
+          resSelect.innerHTML = '<option value="" disabled selected>No active rescue categories available</option>';
+          resSelect.value = '';
+          if (typeof window.handleRescueConditionChange === 'function') window.handleRescueConditionChange();
+        } else {
+          resSelect.innerHTML = '<option value="" disabled selected>Select condition...</option>';
+          data.categories.forEach((cat) => {
+            const opt = document.createElement('option');
+            opt.value = cat.name;
+            opt.textContent = cat.display_label || cat.name;
+            opt.dataset.categoryId = String(cat.id || '');
+            resSelect.appendChild(opt);
+          });
+          if (currentVal && data.categories.some((c) => c.name === currentVal)) {
+            resSelect.value = currentVal;
+          } else {
+            resSelect.value = '';
+            if (currentVal && typeof window.handleRescueConditionChange === 'function') {
+              window.handleRescueConditionChange();
+            }
+          }
+        }
+      } else {
+        resSelect.innerHTML = '<option value="" disabled selected>Unable to load rescue categories</option>';
+        if (resErrEl) resErrEl.classList.remove('hidden');
+      }
+    } catch (err) {
+      console.warn('[Report/Rescue] Could not load dynamic rescue categories:', err.message);
+      resSelect.innerHTML = '<option value="" disabled selected>Unable to load rescue categories</option>';
+      if (resErrEl) resErrEl.classList.remove('hidden');
+    } finally {
+      rescueCatsFetchInFlight = null;
+    }
+  })();
+
+  return rescueCatsFetchInFlight;
+}
+
+async function loadDynamicReportAndRescueCategories() {
+  await Promise.all([loadDynamicIncidentCategories(), loadDynamicRescueCategories()]);
+}
+window.loadDynamicIncidentCategories = loadDynamicIncidentCategories;
+window.loadDynamicRescueCategories = loadDynamicRescueCategories;
+window.loadDynamicReportAndRescueCategories = loadDynamicReportAndRescueCategories;
+
 document.addEventListener('DOMContentLoaded', () => {
   // Initialize common shell navigation
   GeoSafeUI.init('report-rescue', 'Report / Rescue');
@@ -36,6 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Initialize both Leaflet map pickers
   initReportMapPicker();
   initRescueMapPicker();
+  loadDynamicReportAndRescueCategories();
 
   // Check URL query parameters for direct tab activation (e.g. ?action=rescue)
   const urlParams = new URLSearchParams(window.location.search);
@@ -48,7 +172,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Load authenticated resident's genuine submitted reports & rescue requests
   loadSubmittedReports();
-  window.addEventListener('geosafe:realtime-update', loadSubmittedReports);
+  window.addEventListener('geosafe:realtime-update', (ev) => {
+    const evName = ev && ev.detail && ev.detail.event;
+    if (evName === 'incident_categories_updated') {
+      loadDynamicIncidentCategories();
+      return;
+    }
+    if (evName === 'rescue_categories_updated') {
+      loadDynamicRescueCategories();
+      return;
+    }
+    if (evName === 'maintenance:categories-updated' || evName === 'reconnect-sync') {
+      loadDynamicReportAndRescueCategories();
+    }
+    loadSubmittedReports();
+  });
+  window.addEventListener('focus', loadDynamicReportAndRescueCategories);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      loadDynamicReportAndRescueCategories();
+    }
+  });
   startReportRescueLiveGps();
 
   // Live validation for mandatory Incident Report fields & camera photo evidence
@@ -119,6 +263,7 @@ window.switchActionTab = function (tab) {
   const sectionRescue = document.getElementById('section-rescue');
 
   if (tab === 'rescue') {
+    loadDynamicRescueCategories();
     if (btnReport) btnReport.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white/70 border border-slate-200 text-left transition-all hover:border-[#F5B900] flex items-center justify-between gap-3 focus:outline-none';
     if (btnRescue) btnRescue.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white border-2 border-[#D93636] shadow-subtle ring-2 ring-[#FFC2C2] text-left transition-all flex items-center justify-between gap-3 focus:outline-none';
 
@@ -133,6 +278,7 @@ window.switchActionTab = function (tab) {
       }
     }, 150);
   } else {
+    loadDynamicIncidentCategories();
     if (btnReport) btnReport.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white border-2 border-[#F5B900] shadow-subtle text-left transition-all flex items-center justify-between gap-3 focus:outline-none';
     if (btnRescue) btnRescue.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white/70 border border-slate-200 text-left transition-all hover:border-[#D93636] flex items-center justify-between gap-3 focus:outline-none';
 
@@ -732,9 +878,30 @@ const RESCUE_CONDITION_CONFIG = {
   }
 };
 
+function getRescueConditionConfig(type) {
+  if (!type) return null;
+  if (RESCUE_CONDITION_CONFIG[type]) return RESCUE_CONDITION_CONFIG[type];
+  const low = String(type).toLowerCase();
+  if (low.includes('medical')) {
+    return RESCUE_CONDITION_CONFIG['Critical Medical Evacuation'];
+  }
+  if (low.includes('vulnerability') || low.includes('bedridden') || low.includes('senior') || low.includes('infant')) {
+    return RESCUE_CONDITION_CONFIG['Special Vulnerability Emergency'];
+  }
+  return {
+    mode: 'entrapment',
+    countField: 'peopleTrapped',
+    countLabel: 'Number of People Needing Rescue',
+    confirmLabel: 'People Needing Rescue:',
+    unitLabel: 'person(s)',
+    locationLabel: 'Rescue Location',
+    showVulnerable: false,
+  };
+}
+
 window.handleRescueConditionChange = function () {
   const type = document.getElementById('res-type')?.value || '';
-  const cfg = RESCUE_CONDITION_CONFIG[type] || null;
+  const cfg = getRescueConditionConfig(type);
 
   const countWrapper = document.getElementById('res-count-wrapper');
   const countLabel = document.getElementById('res-count-label');
@@ -790,7 +957,7 @@ function parseRescueCountSelection(rawValue) {
 
 window.openRescueConfirmModal = function () {
   const type = document.getElementById('res-type')?.value;
-  const cfg = RESCUE_CONDITION_CONFIG[type];
+  const cfg = getRescueConditionConfig(type);
   const rawCount = document.getElementById('res-count')?.value;
   const desc = document.getElementById('res-desc')?.value.trim();
   const loc = document.getElementById('res-loc')?.value.trim();
@@ -841,7 +1008,7 @@ window.closeRescueConfirmModal = function () {
 window.submitRescueFinal = async function () {
   if (isSubmittingRescue) return;
   const type = document.getElementById('res-type')?.value;
-  const cfg = RESCUE_CONDITION_CONFIG[type];
+  const cfg = getRescueConditionConfig(type);
   const parsedSel = parseRescueCountSelection(document.getElementById('res-count')?.value);
 
   if (!cfg || parsedSel === null) {
@@ -986,6 +1153,8 @@ function getSubmissionStatusStyle(status) {
   return 'bg-slate-50 text-[#8A6800] border border-[#FFE872]';
 }
 
+let activeSubmissionDetailKey = null;
+
 window.loadSubmittedReports = async function () {
   const loadingEl = document.getElementById('submitted-reports-loading');
   const errorEl = document.getElementById('submitted-reports-error');
@@ -996,10 +1165,13 @@ window.loadSubmittedReports = async function () {
 
   if (!listEl) return;
 
-  if (loadingEl) loadingEl.classList.remove('hidden');
-  if (errorEl) errorEl.classList.add('hidden');
-  if (emptyEl) emptyEl.classList.add('hidden');
-  listEl.classList.add('hidden');
+  const isInitialLoad = !Array.isArray(submittedRecordsCache) || submittedRecordsCache.length === 0;
+  if (isInitialLoad) {
+    if (loadingEl) loadingEl.classList.remove('hidden');
+    if (errorEl) errorEl.classList.add('hidden');
+    if (emptyEl) emptyEl.classList.add('hidden');
+    listEl.classList.add('hidden');
+  }
 
   try {
     const [reportsRes, rescuesRes] = await Promise.all([
@@ -1089,6 +1261,20 @@ window.loadSubmittedReports = async function () {
     }).join('');
 
     listEl.classList.remove('hidden');
+
+    const activeModal = document.getElementById('submission-detail-modal');
+    if (activeSubmissionDetailKey && activeModal && !activeModal.classList.contains('hidden')) {
+      const updatedIdx = submittedRecordsCache.findIndex((rec) => {
+        if (rec.kind !== activeSubmissionDetailKey.kind) return false;
+        if (activeSubmissionDetailKey.dbId && rec.dbId) {
+          return String(rec.dbId) === String(activeSubmissionDetailKey.dbId);
+        }
+        return Boolean(activeSubmissionDetailKey.ref) && String(rec.ref) === String(activeSubmissionDetailKey.ref);
+      });
+      if (updatedIdx !== -1) {
+        window.openSubmissionDetailModal(updatedIdx);
+      }
+    }
   } catch (err) {
     console.error('[Report/Rescue] loadSubmittedReports failed:', err);
     if (loadingEl) loadingEl.classList.add('hidden');
@@ -1101,6 +1287,12 @@ window.loadSubmittedReports = async function () {
 window.openSubmissionDetailModal = function (index) {
   const item = submittedRecordsCache[index];
   if (!item) return;
+
+  activeSubmissionDetailKey = {
+    kind: item.kind,
+    dbId: item.dbId || null,
+    ref: item.ref || ''
+  };
 
   const modal = document.getElementById('submission-detail-modal');
   const typeBadge = document.getElementById('sub-detail-type-badge');
@@ -1196,6 +1388,7 @@ window.openSubmissionDetailModal = function (index) {
 };
 
 window.closeSubmissionDetailModal = function () {
+  activeSubmissionDetailKey = null;
   const modal = document.getElementById('submission-detail-modal');
   if (modal) modal.classList.add('hidden');
 };

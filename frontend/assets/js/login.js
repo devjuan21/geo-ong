@@ -24,6 +24,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const params = new URLSearchParams(window.location.search);
   if (params.get('mode') === 'register') {
     window.switchAuthTab('register');
+  } else if (params.get('forgot') === '1') {
+    document.getElementById('forgot-password-btn')?.click();
+  } else if (params.get('forgot') === '1') {
+    document.getElementById('forgot-password-btn')?.click();
   }
 });
 
@@ -81,12 +85,13 @@ window.switchAuthTab = function (mode) {
       tabLogin.className = 'py-2 px-3 rounded-md text-xs font-bold transition-all text-[#777777] hover:text-[#202020]';
     }
     if (titleEl) titleEl.textContent = 'Create Resident Account';
-    if (subEl) subEl.textContent = '';
+    if (subEl) subEl.textContent = 'Register for Barangay Bayanan community safety access.';
     if (headerSwitchBtn) {
-      headerSwitchBtn.innerHTML = '<span>Login</span>';
+      headerSwitchBtn.innerHTML = '<span>Sign In</span>';
       headerSwitchBtn.setAttribute('onclick', "switchAuthTab('login')");
     }
   } else {
+    stopAllRegisterCameras();
     registerForm?.classList.add('hidden');
     loginForm?.classList.remove('hidden');
     if (tabLogin) {
@@ -95,8 +100,8 @@ window.switchAuthTab = function (mode) {
     if (tabRegister) {
       tabRegister.className = 'py-2 px-3 rounded-md text-xs font-bold transition-all text-[#777777] hover:text-[#202020]';
     }
-    if (titleEl) titleEl.textContent = 'Login';
-    if (subEl) subEl.textContent = '';
+    if (titleEl) titleEl.textContent = 'Welcome Back';
+    if (subEl) subEl.textContent = 'Sign in to access your account.';
     if (headerSwitchBtn) {
       headerSwitchBtn.innerHTML = '<span>Create Resident Account</span>';
       headerSwitchBtn.setAttribute('onclick', "switchAuthTab('register')");
@@ -125,14 +130,391 @@ function setupPasswordVisibilityToggle() {
 
 function setupForgotPasswordHandler() {
   const forgotBtn = document.getElementById('forgot-password-btn');
-  if (!forgotBtn) return;
+  const modal = document.getElementById('forgot-password-modal');
+  if (!forgotBtn || !modal) return;
 
-  forgotBtn.addEventListener('click', () => {
-    showToastNotification(
-      'For password resets or credential recovery, please contact the Barangay Bayanan Emergency Operations Center (EOC) administrator.',
-      'info'
-    );
+  const closeBtn = document.getElementById('fp-close-btn');
+  const doneBtn = document.getElementById('fp-done-btn');
+  const subtitleEl = document.getElementById('fp-step-subtitle');
+  const errBox = document.getElementById('fp-error-box');
+  const infoBox = document.getElementById('fp-info-box');
+
+  const step1Form = document.getElementById('fp-step1-form');
+  const step2Form = document.getElementById('fp-step2-form');
+  const step3Form = document.getElementById('fp-step3-form');
+  const step4Success = document.getElementById('fp-step4-success');
+
+  const emailInput = document.getElementById('fp-email');
+  const sendOtpBtn = document.getElementById('fp-send-otp-btn');
+  const sendOtpBtnText = document.getElementById('fp-send-otp-btn-text');
+
+  const maskedEmailEl = document.getElementById('fp-masked-email');
+  const otpDigits = Array.from(document.querySelectorAll('.fp-otp-digit'));
+  const attemptsNotice = document.getElementById('fp-attempts-notice');
+  const verifyOtpBtn = document.getElementById('fp-verify-otp-btn');
+  const verifyOtpBtnText = document.getElementById('fp-verify-otp-btn-text');
+  const resendOtpBtn = document.getElementById('fp-resend-otp-btn');
+  const changeEmailBtn = document.getElementById('fp-change-email-btn');
+
+  const newPwInput = document.getElementById('fp-new-password');
+  const confirmPwInput = document.getElementById('fp-confirm-password');
+  const toggleNewPwBtn = document.getElementById('fp-toggle-new-pw');
+  const toggleConfirmPwBtn = document.getElementById('fp-toggle-confirm-pw');
+  const resetPwBtn = document.getElementById('fp-reset-password-btn');
+  const resetPwBtnText = document.getElementById('fp-reset-password-btn-text');
+
+  let activeEmail = '';
+  let resetAuthorizationToken = '';
+  let cooldownTimer = null;
+  let cooldownRemaining = 0;
+
+  const showError = (msg) => {
+    if (!errBox) return;
+    if (!msg) {
+      errBox.textContent = '';
+      errBox.classList.add('hidden');
+    } else {
+      errBox.textContent = msg;
+      errBox.classList.remove('hidden');
+    }
+  };
+
+  const showInfo = (msg) => {
+    if (!infoBox) return;
+    if (!msg) {
+      infoBox.textContent = '';
+      infoBox.classList.add('hidden');
+    } else {
+      infoBox.textContent = msg;
+      infoBox.classList.remove('hidden');
+    }
+  };
+
+  const showAttempts = (remaining) => {
+    if (!attemptsNotice) return;
+    if (remaining === null || remaining === undefined) {
+      attemptsNotice.textContent = '';
+      attemptsNotice.classList.add('hidden');
+    } else {
+      attemptsNotice.textContent =
+        remaining === 0
+          ? 'No attempts remaining. Please request a new verification code.'
+          : `${remaining} verification attempt${remaining === 1 ? '' : 's'} remaining.`;
+      attemptsNotice.classList.remove('hidden');
+    }
+  };
+
+  const stopCooldown = () => {
+    if (cooldownTimer) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+  };
+
+  const startCooldown = (seconds = 60) => {
+    stopCooldown();
+    cooldownRemaining = Math.max(0, Number(seconds) || 0);
+    const updateBtn = () => {
+      if (!resendOtpBtn) return;
+      if (cooldownRemaining > 0) {
+        resendOtpBtn.disabled = true;
+        resendOtpBtn.textContent = `Resend OTP (${cooldownRemaining}s)`;
+      } else {
+        resendOtpBtn.disabled = false;
+        resendOtpBtn.textContent = 'Resend OTP';
+      }
+    };
+    updateBtn();
+    if (cooldownRemaining > 0) {
+      cooldownTimer = setInterval(() => {
+        cooldownRemaining -= 1;
+        updateBtn();
+        if (cooldownRemaining <= 0) stopCooldown();
+      }, 1000);
+    }
+  };
+
+  const clearOtpDigits = () => {
+    otpDigits.forEach((inp) => {
+      inp.value = '';
+    });
+  };
+
+  const setStep = (step) => {
+    showError(null);
+    if (step !== 2) showInfo(null);
+    step1Form?.classList.toggle('hidden', step !== 1);
+    step2Form?.classList.toggle('hidden', step !== 2);
+    step3Form?.classList.toggle('hidden', step !== 3);
+    step4Success?.classList.toggle('hidden', step !== 4);
+
+    const subtitles = {
+      1: 'Step 1 of 4 — Enter Registered Email',
+      2: 'Step 2 of 4 — Verify 6-Digit OTP',
+      3: 'Step 3 of 4 — Create New Password',
+      4: 'Step 4 of 4 — Password Updated',
+    };
+    if (subtitleEl) subtitleEl.textContent = subtitles[step] || '';
+  };
+
+  const openModal = () => {
+    activeEmail = '';
+    resetAuthorizationToken = '';
+    stopCooldown();
+    clearOtpDigits();
+    showAttempts(null);
+    if (step1Form) step1Form.reset();
+    if (step3Form) step3Form.reset();
+    setStep(1);
+    const loginEmail = document.getElementById('login-email');
+    if (emailInput && loginEmail && loginEmail.value.trim()) {
+      emailInput.value = loginEmail.value.trim();
+    }
+    modal.classList.remove('hidden');
+    if (emailInput) emailInput.focus();
+  };
+
+  const closeModal = () => {
+    stopCooldown();
+    modal.classList.add('hidden');
+  };
+
+  forgotBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    openModal();
   });
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (doneBtn) {
+    doneBtn.addEventListener('click', () => {
+      const loginEmail = document.getElementById('login-email');
+      const loginPw = document.getElementById('login-password');
+      if (loginEmail && activeEmail) loginEmail.value = activeEmail;
+      closeModal();
+      if (loginPw) loginPw.focus();
+    });
+  }
+
+  // OTP 6-box auto-advance, backspace, and paste
+  otpDigits.forEach((inp, idx) => {
+    inp.addEventListener('input', () => {
+      const digits = inp.value.replace(/\D/g, '');
+      if (digits.length > 1) {
+        digits.slice(0, 6).split('').forEach((ch, i) => {
+          if (otpDigits[i]) otpDigits[i].value = ch;
+        });
+        const nextIdx = Math.min(digits.length, 5);
+        otpDigits[nextIdx]?.focus();
+        return;
+      }
+      inp.value = digits;
+      if (digits && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1]?.focus();
+      }
+    });
+
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !inp.value && idx > 0) {
+        otpDigits[idx - 1]?.focus();
+      } else if (e.key === 'ArrowLeft' && idx > 0) {
+        otpDigits[idx - 1]?.focus();
+      } else if (e.key === 'ArrowRight' && idx < otpDigits.length - 1) {
+        otpDigits[idx + 1]?.focus();
+      }
+    });
+
+    inp.addEventListener('paste', (e) => {
+      const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const digits = pasted.replace(/\D/g, '').slice(0, 6);
+      if (!digits) return;
+      e.preventDefault();
+      otpDigits.forEach((box, i) => {
+        box.value = digits[i] || '';
+      });
+      const focusIdx = Math.min(digits.length, 5);
+      otpDigits[focusIdx]?.focus();
+    });
+  });
+
+  // Password visibility toggles
+  const bindToggle = (btn, input) => {
+    if (!btn || !input) return;
+    btn.addEventListener('click', () => {
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      btn.textContent = isHidden ? 'Hide' : 'Show';
+    });
+  };
+  bindToggle(toggleNewPwBtn, newPwInput);
+  bindToggle(toggleConfirmPwBtn, confirmPwInput);
+
+  async function requestOtpForEmail(email) {
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || 'Unable to send verification code.');
+      err.retryAfterSeconds = data.retryAfterSeconds;
+      throw err;
+    }
+    return data;
+  }
+
+  // Step 1 submit
+  if (step1Form) {
+    step1Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(null);
+      const email = String(emailInput ? emailInput.value : '').trim().toLowerCase();
+      if (!isValidEmail(email)) {
+        showError('Please enter a valid registered email address.');
+        return;
+      }
+
+      if (sendOtpBtn) sendOtpBtn.disabled = true;
+      if (sendOtpBtnText) sendOtpBtnText.textContent = 'Sending OTP...';
+      try {
+        const data = await requestOtpForEmail(email);
+        activeEmail = email;
+        if (maskedEmailEl) maskedEmailEl.textContent = email;
+        clearOtpDigits();
+        showAttempts(null);
+        setStep(2);
+        showInfo(data.message || 'If an active GeoSafe account is registered with that email, a 6-digit verification code has been sent.');
+        startCooldown(data.cooldownSeconds || 60);
+        otpDigits[0]?.focus();
+      } catch (err) {
+        if (err.retryAfterSeconds) {
+          activeEmail = email;
+          if (maskedEmailEl) maskedEmailEl.textContent = email;
+          setStep(2);
+          startCooldown(err.retryAfterSeconds);
+        }
+        showError(err.message || 'Unable to send verification code.');
+      } finally {
+        if (sendOtpBtn) sendOtpBtn.disabled = false;
+        if (sendOtpBtnText) sendOtpBtnText.textContent = 'Send OTP';
+      }
+    });
+  }
+
+  if (changeEmailBtn) {
+    changeEmailBtn.addEventListener('click', () => {
+      stopCooldown();
+      showAttempts(null);
+      setStep(1);
+      emailInput?.focus();
+    });
+  }
+
+  if (resendOtpBtn) {
+    resendOtpBtn.addEventListener('click', async () => {
+      if (!activeEmail || resendOtpBtn.disabled) return;
+      showError(null);
+      resendOtpBtn.disabled = true;
+      resendOtpBtn.textContent = 'Sending...';
+      try {
+        const data = await requestOtpForEmail(activeEmail);
+        clearOtpDigits();
+        showAttempts(null);
+        showInfo(data.message || 'A new 6-digit verification code has been sent if the account is active.');
+        startCooldown(data.cooldownSeconds || 60);
+        otpDigits[0]?.focus();
+      } catch (err) {
+        showError(err.message || 'Unable to resend verification code.');
+        startCooldown(err.retryAfterSeconds || 0);
+      }
+    });
+  }
+
+  // Step 2 submit: Verify OTP
+  if (step2Form) {
+    step2Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(null);
+      const otp = otpDigits.map((d) => d.value.trim()).join('');
+      if (!/^\d{6}$/.test(otp)) {
+        showError('Please enter the complete 6-digit verification code.');
+        return;
+      }
+
+      if (verifyOtpBtn) verifyOtpBtn.disabled = true;
+      if (verifyOtpBtnText) verifyOtpBtnText.textContent = 'Verifying...';
+      try {
+        const res = await fetch('/api/auth/verify-reset-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ email: activeEmail, otp }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (typeof data.remainingAttempts === 'number') {
+            showAttempts(data.remainingAttempts);
+          }
+          showError(data.error || 'Invalid or expired verification code.');
+          return;
+        }
+        resetAuthorizationToken = data.resetAuthorizationToken || '';
+        stopCooldown();
+        showAttempts(null);
+        setStep(3);
+        newPwInput?.focus();
+      } catch (_) {
+        showError('Network error contacting GeoSafe server. Please try again.');
+      } finally {
+        if (verifyOtpBtn) verifyOtpBtn.disabled = false;
+        if (verifyOtpBtnText) verifyOtpBtnText.textContent = 'Verify Code';
+      }
+    });
+  }
+
+  // Step 3 submit: Reset Password
+  if (step3Form) {
+    step3Form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showError(null);
+      const newPassword = String(newPwInput ? newPwInput.value : '');
+      const confirmPassword = String(confirmPwInput ? confirmPwInput.value : '');
+
+      if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+        showError('Password must be at least 8 characters and include uppercase, lowercase, and a number.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        showError('New password and confirmation do not match.');
+        return;
+      }
+
+      if (resetPwBtn) resetPwBtn.disabled = true;
+      if (resetPwBtnText) resetPwBtnText.textContent = 'Updating Password...';
+      try {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            email: activeEmail,
+            resetAuthorizationToken,
+            newPassword,
+            confirmPassword,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showError(data.error || 'Unable to reset password.');
+          return;
+        }
+        resetAuthorizationToken = '';
+        setStep(4);
+      } catch (_) {
+        showError('Network error contacting GeoSafe server. Please try again.');
+      } finally {
+        if (resetPwBtn) resetPwBtn.disabled = false;
+        if (resetPwBtnText) resetPwBtnText.textContent = 'Reset Password';
+      }
+    });
+  }
 }
 
 /**
@@ -169,12 +551,12 @@ function setSubmittingState(isSubmitting) {
 
   if (isSubmitting) {
     submitBtn.classList.add('opacity-80', 'cursor-wait');
-    if (btnText) btnText.textContent = 'Logging in...';
+    if (btnText) btnText.textContent = 'Signing in...';
     if (btnArrow) btnArrow.classList.add('hidden');
     if (btnSpinner) btnSpinner.classList.remove('hidden');
   } else {
     submitBtn.classList.remove('opacity-80', 'cursor-wait');
-    if (btnText) btnText.textContent = 'Login';
+    if (btnText) btnText.textContent = 'Sign In';
     if (btnArrow) btnArrow.classList.remove('hidden');
     if (btnSpinner) btnSpinner.classList.add('hidden');
   }
@@ -350,200 +732,235 @@ function setupLoginForm() {
   });
 }
 
-const regLocationState = {
-  attempted: false,
-  status: null,
-  verificationToken: null,
-  accuracy: null,
+const registerCameraState = {
+  id: { stream: null, dataUrl: '' },
+  selfie: { stream: null, dataUrl: '' },
 };
 
-function renderLocationVerificationStatus({ status, message, accuracy, accuracyThresholdMeters }) {
-  const box = document.getElementById('reg-location-status-box');
-  const badge = document.getElementById('reg-location-status-badge');
-  const msgEl = document.getElementById('reg-location-status-message');
-  const fallbackEl = document.getElementById('reg-location-admin-fallback');
-  const accEl = document.getElementById('reg-location-accuracy-label');
-  const btnText = document.getElementById('btn-verify-location-text');
-
-  if (!box || !badge || !msgEl) return;
-
-  box.classList.remove(
-    'hidden',
-    'bg-emerald-50', 'border-emerald-200',
-    'bg-amber-50', 'border-amber-200',
-    'bg-rose-50', 'border-rose-200',
-    'bg-slate-50', 'border-slate-200'
-  );
-  badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold';
-
-  const statusMeta = {
-    verified: {
-      label: 'Verified',
-      boxCls: ['bg-emerald-50', 'border-emerald-200'],
-      badgeCls: ['bg-emerald-100', 'text-emerald-800', 'border', 'border-emerald-300'],
-      showFallback: false,
-      btnLabel: 'Re-verify Location',
-    },
-    outside_boundary: {
-      label: 'Outside Boundary',
-      boxCls: ['bg-amber-50', 'border-amber-200'],
-      badgeCls: ['bg-amber-100', 'text-amber-800', 'border', 'border-amber-300'],
-      showFallback: true,
-      btnLabel: 'Retry Location Verification',
-    },
-    pending_review: {
-      label: 'Pending Review',
-      boxCls: ['bg-amber-50', 'border-amber-200'],
-      badgeCls: ['bg-amber-100', 'text-amber-800', 'border', 'border-amber-300'],
-      showFallback: true,
-      btnLabel: 'Retry Location Verification',
-    },
-    gps_denied: {
-      label: 'GPS Denied',
-      boxCls: ['bg-rose-50', 'border-rose-200'],
-      badgeCls: ['bg-rose-100', 'text-rose-800', 'border', 'border-rose-300'],
-      showFallback: true,
-      btnLabel: 'Retry Location Verification',
-    },
-    gps_unavailable: {
-      label: 'GPS Unavailable',
-      boxCls: ['bg-slate-50', 'border-slate-200'],
-      badgeCls: ['bg-slate-200', 'text-slate-800', 'border', 'border-slate-300'],
-      showFallback: true,
-      btnLabel: 'Retry Location Verification',
-    },
-    retry_required: {
-      label: 'Retry Required',
-      boxCls: ['bg-amber-50', 'border-amber-200'],
-      badgeCls: ['bg-amber-100', 'text-amber-800', 'border', 'border-amber-300'],
-      showFallback: true,
-      btnLabel: 'Retry Location Verification',
-    },
+function getRegisterSlotElements(slot) {
+  const prefix = slot === 'id' ? 'reg-id' : 'reg-selfie';
+  return {
+    placeholder: document.getElementById(`${prefix}-placeholder`),
+    video: document.getElementById(`${prefix}-video`),
+    preview: document.getElementById(`${prefix}-preview`),
+    canvas: document.getElementById(`${prefix}-canvas`),
+    status: document.getElementById(`${prefix}-status`),
+    startBtn: document.getElementById(`${prefix}-start-btn`),
+    captureBtn: document.getElementById(`${prefix}-capture-btn`),
+    retakeBtn: document.getElementById(`${prefix}-retake-btn`),
+    removeBtn: document.getElementById(`${prefix}-remove-btn`),
   };
-
-  const meta = statusMeta[status] || statusMeta.pending_review;
-  box.classList.add(...meta.boxCls);
-  badge.classList.add(...meta.badgeCls);
-  badge.textContent = meta.label;
-  msgEl.textContent = message || '';
-
-  if (fallbackEl) {
-    fallbackEl.classList.toggle('hidden', !meta.showFallback);
-  }
-  if (accEl) {
-    if (typeof accuracy === 'number' && Number.isFinite(accuracy)) {
-      const threshText = accuracyThresholdMeters ? ` (threshold <= ${accuracyThresholdMeters}m)` : '';
-      accEl.textContent = `GPS Accuracy: +/-${Math.round(accuracy)}m${threshText}`;
-      accEl.classList.remove('hidden');
-    } else {
-      accEl.classList.add('hidden');
-    }
-  }
-  if (btnText) {
-    btnText.textContent = meta.btnLabel;
-  }
 }
 
-function resetRegisterLocationState() {
-  regLocationState.attempted = false;
-  regLocationState.status = null;
-  regLocationState.verificationToken = null;
-  regLocationState.accuracy = null;
-
-  const box = document.getElementById('reg-location-status-box');
-  const accEl = document.getElementById('reg-location-accuracy-label');
-  const btnText = document.getElementById('btn-verify-location-text');
-  if (box) box.classList.add('hidden');
-  if (accEl) accEl.classList.add('hidden');
-  if (btnText) btnText.textContent = 'Verify My Location';
-}
-
-function setupRegisterLocationVerification() {
-  const verifyBtn = document.getElementById('btn-verify-location');
-  if (!verifyBtn) return;
-
-  // Never request geolocation on page load; only on explicit click.
-  verifyBtn.addEventListener('click', async () => {
-    const btnText = document.getElementById('btn-verify-location-text');
-    verifyBtn.disabled = true;
-    if (btnText) btnText.textContent = 'Checking Location...';
-
-    const submitBackendEvaluation = async (payload) => {
+function stopCameraStream(slot) {
+  const state = registerCameraState[slot];
+  if (state && state.stream) {
+    state.stream.getTracks().forEach((track) => {
       try {
-        const result = await window.geoSafeStore.verifyRegistrationLocation(payload);
-        regLocationState.attempted = true;
-        regLocationState.status = result.status;
-        regLocationState.verificationToken = result.verificationToken || null;
-        regLocationState.accuracy = result.accuracy ?? null;
-        renderLocationVerificationStatus(result);
-      } catch (err) {
-        regLocationState.attempted = true;
-        regLocationState.status = 'gps_unavailable';
-        regLocationState.verificationToken = null;
-        renderLocationVerificationStatus({
-          status: 'gps_unavailable',
-          message: err.message || 'Unable to verify location with the server. Please try again.',
-        });
-      } finally {
-        verifyBtn.disabled = false;
-      }
-    };
+        track.stop();
+      } catch (_) {}
+    });
+    state.stream = null;
+  }
+  const els = getRegisterSlotElements(slot);
+  if (els.video) {
+    els.video.srcObject = null;
+  }
+}
 
-    // Browser geolocation requires a secure context (HTTPS or localhost)
-    if (typeof window !== 'undefined' && window.isSecureContext === false) {
-      await submitBackendEvaluation({ gpsErrorStatus: 'gps_unavailable' });
-      const msgEl = document.getElementById('reg-location-status-message');
-      if (msgEl) {
-        msgEl.textContent = 'Browser geolocation is blocked because this connection is not secure (HTTPS required on non-localhost devices). You can still register for Administrator review.';
-      }
-      return;
+function stopAllRegisterCameras() {
+  stopCameraStream('id');
+  stopCameraStream('selfie');
+}
+
+function updateRegisterSlotUI(slot) {
+  const state = registerCameraState[slot];
+  const els = getRegisterSlotElements(slot);
+  if (!els.placeholder || !els.video || !els.preview) return;
+
+  const hasStream = Boolean(state.stream);
+  const hasPhoto = Boolean(state.dataUrl);
+
+  els.placeholder.classList.toggle('hidden', hasStream || hasPhoto);
+  els.video.classList.toggle('hidden', !hasStream || hasPhoto);
+  els.preview.classList.toggle('hidden', !hasPhoto);
+
+  if (hasPhoto) {
+    els.preview.src = state.dataUrl;
+  } else {
+    els.preview.removeAttribute('src');
+  }
+
+  if (els.startBtn) els.startBtn.classList.toggle('hidden', hasStream || hasPhoto);
+  if (els.captureBtn) els.captureBtn.classList.toggle('hidden', !hasStream || hasPhoto);
+  if (els.retakeBtn) els.retakeBtn.classList.toggle('hidden', !hasPhoto);
+  if (els.removeBtn) els.removeBtn.classList.toggle('hidden', !hasPhoto);
+
+  if (els.status) {
+    if (hasPhoto) {
+      els.status.textContent = 'Captured';
+      els.status.className = 'text-[10px] font-semibold text-emerald-700';
+    } else if (hasStream) {
+      els.status.textContent = 'Live Camera';
+      els.status.className = 'text-[10px] font-semibold text-[#164579]';
+    } else {
+      els.status.textContent = 'Required';
+      els.status.className = 'text-[10px] font-semibold text-[#64748B]';
+    }
+  }
+}
+
+async function waitForVideoReadyFrame(videoEl, timeoutMs = 2500) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+  return videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0;
+}
+
+function isCanvasBlankOrBlack(canvas) {
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return true;
+    const { width, height } = canvas;
+    if (!width || !height) return true;
+    const data = ctx.getImageData(0, 0, width, height).data;
+    let maxLuma = 0;
+    const step = 16;
+    for (let i = 0; i < data.length; i += 4 * step) {
+      const luma = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      if (luma > maxLuma) maxLuma = luma;
+      if (maxLuma >= 2) return false;
+    }
+    return maxLuma < 2;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function startCameraForSlot(slot) {
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+    showToastNotification('Camera access is not supported in this browser or context (HTTPS required).', 'error');
+    return;
+  }
+
+  // Stop the other camera first so mobile/laptop single-camera devices don't conflict
+  const otherSlot = slot === 'id' ? 'selfie' : 'id';
+  stopCameraStream(otherSlot);
+  updateRegisterSlotUI(otherSlot);
+
+  stopCameraStream(slot);
+  registerCameraState[slot].dataUrl = '';
+
+  const els = getRegisterSlotElements(slot);
+  try {
+    const facingMode = slot === 'selfie' ? 'user' : 'environment';
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+      });
+    } catch (_) {
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     }
 
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      await submitBackendEvaluation({ gpsErrorStatus: 'gps_unavailable' });
-      return;
+    registerCameraState[slot].stream = stream;
+    if (els.video) {
+      els.video.srcObject = stream;
+      await els.video.play().catch(() => {});
     }
+    updateRegisterSlotUI(slot);
+  } catch (err) {
+    stopCameraStream(slot);
+    updateRegisterSlotUI(slot);
+    showToastNotification(err?.message || 'Unable to access camera. Please allow camera permission.', 'error');
+  }
+}
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        await submitBackendEvaluation({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-        });
-      },
-      async (err) => {
-        const isDenied = err && err.code === 1; // PERMISSION_DENIED
-        await submitBackendEvaluation({
-          gpsErrorStatus: isDenied ? 'gps_denied' : 'gps_unavailable',
-        });
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      }
-    );
+async function captureFromSlot(slot) {
+  const state = registerCameraState[slot];
+  const els = getRegisterSlotElements(slot);
+  if (!state.stream || !els.video || !els.canvas) {
+    showToastNotification('Please open the camera first before capturing.', 'warning');
+    return;
+  }
+
+  const ready = await waitForVideoReadyFrame(els.video);
+  if (!ready) {
+    showToastNotification('Camera feed is still initializing. Please wait a moment and try again.', 'warning');
+    return;
+  }
+
+  const maxWidth = 1024;
+  const srcWidth = els.video.videoWidth || 640;
+  const srcHeight = els.video.videoHeight || 480;
+  const scale = srcWidth > maxWidth ? maxWidth / srcWidth : 1;
+  const width = Math.round(srcWidth * scale);
+  const height = Math.round(srcHeight * scale);
+
+  els.canvas.width = width;
+  els.canvas.height = height;
+  const ctx = els.canvas.getContext('2d');
+  if (!ctx) {
+    showToastNotification('Unable to capture image frame.', 'error');
+    return;
+  }
+  ctx.drawImage(els.video, 0, 0, width, height);
+
+  if (isCanvasBlankOrBlack(els.canvas)) {
+    showToastNotification('Captured frame appears unrendered. Please wait a second and capture again.', 'warning');
+    return;
+  }
+
+  state.dataUrl = els.canvas.toDataURL('image/jpeg', 0.85);
+  stopCameraStream(slot);
+  updateRegisterSlotUI(slot);
+}
+
+function removeSlotPhoto(slot) {
+  stopCameraStream(slot);
+  registerCameraState[slot].dataUrl = '';
+  updateRegisterSlotUI(slot);
+}
+
+function setupRegisterCameraControls() {
+  ['id', 'selfie'].forEach((slot) => {
+    const els = getRegisterSlotElements(slot);
+    if (els.startBtn) els.startBtn.addEventListener('click', () => startCameraForSlot(slot));
+    if (els.captureBtn) els.captureBtn.addEventListener('click', () => captureFromSlot(slot));
+    if (els.retakeBtn) els.retakeBtn.addEventListener('click', () => startCameraForSlot(slot));
+    if (els.removeBtn) els.removeBtn.addEventListener('click', () => removeSlotPhoto(slot));
+    updateRegisterSlotUI(slot);
   });
+
+  window.addEventListener('beforeunload', stopAllRegisterCameras);
 }
 
 function setupRegisterForm() {
   const form = document.getElementById('register-form');
   if (!form) return;
 
-  setupRegisterLocationVerification();
+  setupRegisterCameraControls();
+  let isSubmitting = false;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     hideErrorBanner();
 
     const firstName = (document.getElementById('reg-first-name')?.value || '').trim();
     const lastName = (document.getElementById('reg-last-name')?.value || '').trim();
-    const email = (document.getElementById('reg-email')?.value || '').trim();
+    const email = (document.getElementById('reg-email')?.value || '').trim().toLowerCase();
     const phone = (document.getElementById('reg-phone')?.value || '').trim();
     const street = (document.getElementById('reg-street')?.value || '').trim();
     const password = document.getElementById('reg-password')?.value || '';
     const confirmPassword = document.getElementById('reg-confirm-password')?.value || '';
+    const idPhotoDataUrl = registerCameraState.id.dataUrl || '';
+    const selfiePhotoDataUrl = registerCameraState.selfie.dataUrl || '';
 
     if (!firstName || !lastName) {
       showToastNotification('Please enter both your first name and last name.', 'warning');
@@ -561,11 +978,16 @@ function setupRegisterForm() {
       showToastNotification('Passwords do not match. Please verify your password confirmation.', 'error');
       return;
     }
-    if (!regLocationState.attempted) {
-      showToastNotification('Please click "Verify My Location" before creating your account.', 'warning');
+    if (!idPhotoDataUrl) {
+      showToastNotification('Please capture a live photo of your Barangay Address ID.', 'warning');
+      return;
+    }
+    if (!selfiePhotoDataUrl) {
+      showToastNotification('Please capture a live selfie holding the same ID.', 'warning');
       return;
     }
 
+    isSubmitting = true;
     setRegisterSubmittingState(true);
 
     try {
@@ -576,15 +998,16 @@ function setupRegisterForm() {
         phone,
         street,
         password,
-        locationVerificationToken: regLocationState.verificationToken,
-        locationStatus: regLocationState.status,
+        idPhotoDataUrl,
+        selfiePhotoDataUrl,
       });
 
+      isSubmitting = false;
       setRegisterSubmittingState(false);
       form.reset();
-      resetRegisterLocationState();
+      removeSlotPhoto('id');
+      removeSlotPhoto('selfie');
 
-      // Switch to Sign In tab with empty fields requiring manual credential entry
       window.switchAuthTab('login');
       clearLoginFormFields();
       const loginEmailInput = document.getElementById('login-email');
@@ -592,6 +1015,7 @@ function setupRegisterForm() {
 
       showSuccessBanner('Account successfully created. Please sign in with your email and password.');
     } catch (err) {
+      isSubmitting = false;
       setRegisterSubmittingState(false);
       showToastNotification(err.message || 'Failed to create account. Please try again.', 'error');
     }

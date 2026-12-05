@@ -1,0 +1,1122 @@
+Table "roles" {
+  "id" SERIAL [pk, increment]
+  "name" VARCHAR(50) [not null]
+  "description" VARCHAR(255)
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    name [unique, name: "roles_name_key"]
+  }
+}
+
+Table "users" {
+  "id" SERIAL [pk, increment]
+  "user_code" VARCHAR(32)
+  "name" VARCHAR(120) [not null]
+  "email" VARCHAR(160) [not null]
+  "password_hash" VARCHAR(255) [not null]
+  "role_id" INTEGER [not null, default: 3]
+  "role" VARCHAR(20)
+  "safety_status" VARCHAR(20) [not null, default: 'no_response']
+  "last_latitude" NUMERIC(10,8) [default: `NULL::numeric`]
+  "last_longitude" NUMERIC(11,8) [default: `NULL::numeric`]
+  "last_location_at" TIMESTAMPTZ
+  "battery_level" SMALLINT
+  "status" VARCHAR(20) [not null, default: 'active']
+  "account_status" VARCHAR(20) [not null, default: 'active']
+  "must_change_password" BOOLEAN [not null, default: false]
+  "reset_token_hash" VARCHAR(255)
+  "reset_token_expires" TIMESTAMPTZ
+  "last_login_at" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "password_changed_at" TIMESTAMPTZ
+
+  Checks {
+    `account_status::text = ANY (ARRAY['pending_verification'::character varying::text, 'active'::character varying::text, 'rejected'::character varying::text, 'suspended'::character varying::text, 'deactivated'::character varying::text])` [name: 'users_account_status_check']
+    `battery_level IS NULL OR battery_level >= 0 AND battery_level <= 100` [name: 'users_battery_level_check']
+    `role::text = ANY (ARRAY['resident'::character varying, 'responder'::character varying, 'admin'::character varying]::text[])` [name: 'users_role_check']
+    `safety_status::text = ANY (ARRAY['safe'::character varying, 'need_help'::character varying, 'injured'::character varying, 'no_response'::character varying]::text[])` [name: 'users_safety_status_check']
+    `status::text = ANY (ARRAY['pending_verification'::character varying::text, 'active'::character varying::text, 'rejected'::character varying::text, 'suspended'::character varying::text, 'deactivated'::character varying::text])` [name: 'users_status_check']
+  }
+
+  Indexes {
+    email [unique, name: "users_email_key"]
+    user_code [unique, name: "users_user_code_key"]
+    reset_token_hash [type: btree, name: "idx_users_reset_token_hash"]
+    role [type: btree, name: "idx_users_role_enum"]
+    role_id [type: btree, name: "idx_users_role_id"]
+    account_status [type: btree, name: "idx_users_status"]
+  }
+}
+
+Table "account_status_history" {
+  "id" SERIAL [pk, increment]
+  "user_id" INTEGER [not null]
+  "previous_status" VARCHAR(40)
+  "new_status" VARCHAR(40) [not null]
+  "changed_by" INTEGER [not null]
+  "reason" VARCHAR(255)
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    user_id [type: btree, name: "idx_account_status_user"]
+  }
+}
+
+Table "alerts" {
+  "id" SERIAL [pk, increment]
+  "message" TEXT [not null]
+  "severity" VARCHAR(20) [not null, default: 'medium']
+  "created_by" INTEGER [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `severity::text = ANY (ARRAY['low'::character varying, 'medium'::character varying, 'high'::character varying, 'critical'::character varying]::text[])` [name: 'alerts_severity_check']
+  }
+
+  Indexes {
+    created_at [type: btree, name: "idx_alerts_created"]
+    severity [type: btree, name: "idx_alerts_severity"]
+  }
+}
+
+Table "audit_logs" {
+  "id" BIGSERIAL [pk, increment]
+  "user_id" INTEGER
+  "action" VARCHAR(100) [not null]
+  "entity_type" VARCHAR(60) [not null]
+  "entity_id" VARCHAR(60)
+  "old_values" JSONB
+  "new_values" JSONB
+  "ip_address" VARCHAR(45)
+  "user_agent" VARCHAR(255)
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    action [type: btree, name: "idx_audit_action"]
+    created_at [type: btree, name: "idx_audit_created"]
+    (entity_type, entity_id) [type: btree, name: "idx_audit_entity"]
+    user_id [type: btree, name: "idx_audit_user"]
+  }
+}
+
+Table "auth_security_logs" {
+  "id" BIGSERIAL [pk, increment]
+  "user_id" INTEGER
+  "attempted_email" VARCHAR(160)
+  "event_type" VARCHAR(50) [not null]
+  "attempted_role" VARCHAR(50)
+  "ip_address" VARCHAR(45)
+  "user_agent" VARCHAR(255)
+  "details" VARCHAR(255)
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `event_type::text = ANY (ARRAY['login_success'::character varying::text, 'login_failed'::character varying::text, 'logout'::character varying::text, 'token_revoked'::character varying::text, 'unauthorized_role_attempt'::character varying::text, 'password_changed'::character varying::text, 'account_suspended'::character varying::text, 'account_reactivated'::character varying::text, 'password_reset_requested'::character varying::text, 'password_reset_completed'::character varying::text, 'password_reset_failed'::character varying::text, 'password_reset_email_failed'::character varying::text, 'location_verification_bypass_attempt'::character varying::text, 'resident_application_submitted'::character varying::text, 'resident_application_approved'::character varying::text, 'resident_application_rejected'::character varying::text, 'resident_verification_email_failed'::character varying::text])` [name: 'auth_security_logs_event_type_check']
+  }
+
+  Indexes {
+    created_at [type: btree, name: "idx_auth_sec_created"]
+    attempted_email [type: btree, name: "idx_auth_sec_email"]
+    event_type [type: btree, name: "idx_auth_sec_event"]
+    user_id [type: btree, name: "idx_auth_sec_user"]
+  }
+}
+
+Table "broadcast_categories" {
+  "id" SERIAL [pk, increment]
+  "name" VARCHAR(100) [not null]
+  "slug" VARCHAR(120) [not null]
+  "badge_color" VARCHAR(30) [not null, default: 'blue']
+  "priority" INTEGER [not null, default: 10]
+  "description" TEXT
+  "is_active" BOOLEAN [not null, default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    name [unique, name: "broadcast_categories_name_key"]
+    slug [unique, name: "broadcast_categories_slug_key"]
+  }
+}
+
+Table "rescue_requests" {
+  "id" SERIAL [pk, increment]
+  "reference_number" VARCHAR(30) [not null]
+  "user_id" INTEGER [not null]
+  "emergency_type" VARCHAR(100) [not null]
+  "description" TEXT [not null]
+  "people_count" SMALLINT
+  "people_count_category" VARCHAR(20) [not null, default: 'exact']
+  "vulnerable_details" VARCHAR(255)
+  "latitude" NUMERIC(10,8) [not null]
+  "longitude" NUMERIC(11,8) [not null]
+  "address" VARCHAR(255) [not null]
+  "landmark" VARCHAR(180)
+  "priority" VARCHAR(20) [not null]
+  "status" VARCHAR(30) [not null, default: 'Pending Dispatch']
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "confirmed_resolved_at" TIMESTAMPTZ
+  "resident_confirmed_at" TIMESTAMPTZ
+  "confirmed_by" INTEGER
+  "resolved_at" TIMESTAMPTZ
+  "verified_by" INTEGER
+  "verified_at" TIMESTAMPTZ
+  "is_public" BOOLEAN [not null, default: false]
+
+  Checks {
+    `people_count_category::text = ANY (ARRAY['exact'::character varying, 'more_than_10'::character varying, 'unknown'::character varying]::text[])` [name: 'rescue_requests_people_count_category_check']
+    `people_count IS NULL OR people_count >= 1` [name: 'rescue_requests_people_count_check']
+    `priority::text = ANY (ARRAY['Critical'::character varying, 'High'::character varying, 'Medium'::character varying, 'Low'::character varying]::text[])` [name: 'rescue_requests_priority_check']
+    `status::text = ANY (ARRAY['Pending Dispatch'::character varying, 'Assigned'::character varying, 'Accepted'::character varying, 'En Route'::character varying, 'On Scene'::character varying, 'Completed'::character varying, 'Cancelled'::character varying]::text[])` [name: 'rescue_requests_status_check']
+  }
+
+  Indexes {
+    reference_number [unique, name: "rescue_requests_reference_number_key"]
+    (latitude, longitude) [type: btree, name: "idx_rescue_coords"]
+    priority [type: btree, name: "idx_rescue_priority"]
+    status [type: btree, name: "idx_rescue_status"]
+    user_id [type: btree, name: "idx_rescue_user"]
+  }
+}
+
+Table "rescue_assignments" {
+  "id" SERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "assigned_by" INTEGER [not null]
+  "assignment_status" VARCHAR(30) [not null, default: 'Assigned']
+  "dispatch_instructions" TEXT
+  "assigned_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "accepted_at" TIMESTAMPTZ
+  "en_route_at" TIMESTAMPTZ
+  "on_scene_at" TIMESTAMPTZ
+  "completed_at" TIMESTAMPTZ
+
+  Checks {
+    `assignment_status::text = ANY (ARRAY['Assigned'::character varying, 'Accepted'::character varying, 'En Route'::character varying, 'On Scene'::character varying, 'Completed'::character varying, 'Reassigned'::character varying]::text[])` [name: 'rescue_assignments_assignment_status_check']
+  }
+
+  Indexes {
+    rescue_id [type: btree, name: "idx_rescue_assign_rescue"]
+    responder_user_id [type: btree, name: "idx_rescue_assign_responder"]
+    assignment_status [type: btree, name: "idx_rescue_assign_status"]
+    rescue_id [type: btree, unique, name: "uq_rescue_assignments_active"]
+  }
+}
+
+Table "conversations" {
+  "id" SERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "assignment_id" INTEGER
+  "resident_user_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "status" VARCHAR(20) [not null, default: 'Active']
+  "last_message_at" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `status::text = ANY (ARRAY['Active'::character varying, 'Completed'::character varying, 'Closed'::character varying]::text[])` [name: 'conversations_status_check']
+  }
+
+  Indexes {
+    rescue_id [unique, name: "conversations_rescue_id_key"]
+    (last_message_at [desc]) [type: btree, name: "idx_conversations_last_msg"]
+    resident_user_id [type: btree, name: "idx_conversations_resident"]
+    responder_user_id [type: btree, name: "idx_conversations_responder"]
+  }
+}
+
+Table "conversation_participants" {
+  "id" SERIAL [pk, increment]
+  "conversation_id" INTEGER [not null]
+  "user_id" INTEGER [not null]
+  "role" VARCHAR(20) [not null]
+  "is_active" BOOLEAN [not null, default: true]
+  "is_archived" BOOLEAN [not null, default: false]
+  "archived_at" TIMESTAMPTZ
+  "joined_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "left_at" TIMESTAMPTZ
+
+  Checks {
+    `role::text = ANY (ARRAY['Resident'::character varying, 'Responder'::character varying]::text[])` [name: 'conversation_participants_role_check']
+  }
+
+  Indexes {
+    (conversation_id, user_id) [unique, name: "conversation_participants_conversation_id_user_id_key"]
+    (user_id, is_active) [type: btree, name: "idx_conv_participants_user"]
+  }
+}
+
+Table "emergency_broadcast_logs" {
+  "id" SERIAL [pk, increment]
+  "title" VARCHAR(180) [not null]
+  "message" TEXT [not null]
+  "severity" VARCHAR(40) [not null, default: 'Advisory']
+  "target_scope" VARCHAR(50) [not null, default: 'All Barangay Bayanan']
+  "target_zones" VARCHAR(255)
+  "recipients_count" INTEGER [not null, default: 0]
+  "authorized_by" INTEGER [not null]
+  "broadcasted_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "expiration_duration_minutes" INTEGER
+  "expires_at" TIMESTAMPTZ
+  "is_active" BOOLEAN [not null, default: true]
+  "status" VARCHAR(20) [not null, default: 'Active']
+  "expired_at" TIMESTAMPTZ
+  "cancelled_at" TIMESTAMPTZ
+  "cancelled_by" INTEGER
+  "location_coverage" VARCHAR(30) [not null, default: 'Entire Barangay Bayanan']
+  "latitude" "DOUBLE PRECISION"
+  "longitude" "DOUBLE PRECISION"
+  "location_address" VARCHAR(255)
+  "category_id" INTEGER
+  "advisory_type" VARCHAR(100) [default: 'General Announcement']
+  "urgency_level" VARCHAR(40) [default: 'Advisory']
+
+  Checks {
+    `location_coverage::text = ANY (ARRAY['Entire Barangay Bayanan'::character varying, 'Specific Location'::character varying]::text[])` [name: 'emergency_broadcast_logs_location_coverage_check']
+    `severity::text = ANY (ARRAY['Advisory'::character varying, 'Watch'::character varying, 'Warning'::character varying, 'Critical Evacuation'::character varying]::text[])` [name: 'emergency_broadcast_logs_severity_check']
+    `status::text = ANY (ARRAY['Active'::character varying, 'Expired'::character varying, 'Cancelled'::character varying]::text[])` [name: 'emergency_broadcast_logs_status_check']
+    `target_scope::text = ANY (ARRAY['Everyone'::character varying::text, 'Residents'::character varying::text, 'Residents Only'::character varying::text, 'Responders'::character varying::text, 'Responders Only'::character varying::text, 'All Barangay Bayanan'::character varying::text, 'Lakeshore Zone'::character varying::text, 'Specific Purok'::character varying::text])` [name: 'emergency_broadcast_logs_target_scope_check']
+  }
+
+  Indexes {
+    is_active [type: btree, name: "idx_broadcast_active"]
+    expires_at [type: btree, name: "idx_broadcast_expires_at"]
+    severity [type: btree, name: "idx_broadcast_severity"]
+    status [type: btree, name: "idx_broadcast_status"]
+    broadcasted_at [type: btree, name: "idx_broadcast_time"]
+  }
+}
+
+Table "evacuation_centers" {
+  "id" SERIAL [pk, increment]
+  "name" VARCHAR(150) [not null]
+  "address" VARCHAR(255) [not null]
+  "barangay" VARCHAR(100) [not null, default: 'Barangay Bayanan']
+  "latitude" NUMERIC(10,8) [not null]
+  "longitude" NUMERIC(11,8) [not null]
+  "capacity" INTEGER [not null]
+  "available_slots" INTEGER [not null]
+  "total_capacity" INTEGER [not null]
+  "current_occupancy" INTEGER [not null, default: 0]
+  "status" VARCHAR(40) [not null, default: 'Standby']
+  "contact_person" VARCHAR(120)
+  "contact_phone" VARCHAR(40)
+  "contact_number" VARCHAR(40)
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `available_slots >= 0` [name: 'evacuation_centers_available_slots_check']
+    `capacity >= 0` [name: 'evacuation_centers_capacity_check']
+    `current_occupancy >= 0` [name: 'evacuation_centers_current_occupancy_check']
+    `status::text = ANY (ARRAY['Open for Accommodation'::character varying, 'Operational'::character varying, 'Full'::character varying, 'Temporarily Closed'::character varying, 'Inactive'::character varying, 'Open - Accommodating'::character varying, 'OPEN-ACCOMMODATING'::character varying, 'Full / Closed'::character varying, 'Standby'::character varying]::text[])` [name: 'evacuation_centers_status_check']
+    `total_capacity >= 0` [name: 'evacuation_centers_total_capacity_check']
+  }
+
+  Indexes {
+    name [unique, name: "evacuation_centers_name_key"]
+    (latitude, longitude) [type: btree, name: "idx_evac_coords"]
+    status [type: btree, name: "idx_evac_status"]
+  }
+}
+
+Table "evacuation_center_facilities" {
+  "id" SERIAL [pk, increment]
+  "center_id" INTEGER [not null]
+  "facility_name" VARCHAR(100) [not null]
+  "is_available" BOOLEAN [not null, default: true]
+
+  Indexes {
+    center_id [type: btree, name: "idx_evac_facility_center"]
+  }
+}
+
+Table "evacuation_routes" {
+  "id" SERIAL [pk, increment]
+  "route_name" VARCHAR(150) [not null]
+  "description" TEXT
+  "route_description" TEXT
+  "origin_name" VARCHAR(150) [not null]
+  "origin_latitude" NUMERIC(10,8) [not null]
+  "origin_longitude" NUMERIC(11,8) [not null]
+  "destination_center_id" INTEGER [not null]
+  "distance_meters" INTEGER
+  "estimated_distance_km" NUMERIC(6,2) [default: `NULL::numeric`]
+  "estimated_duration_seconds" INTEGER
+  "estimated_walk_minutes" INTEGER
+  "route_type" VARCHAR(20) [not null, default: 'pedestrian']
+  "route_status" VARCHAR(20) [not null, default: 'under_review']
+  "is_official_approved" BOOLEAN [not null, default: false]
+  "approval_authority" VARCHAR(120)
+  "approved_at" TIMESTAMPTZ
+  "encoded_geometry" TEXT
+  "path_coordinates" JSONB
+  "created_by" INTEGER
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `route_status::text = ANY (ARRAY['active'::character varying, 'congested'::character varying, 'impassable'::character varying, 'under_review'::character varying]::text[])` [name: 'evacuation_routes_route_status_check']
+    `route_type::text = ANY (ARRAY['pedestrian'::character varying, 'vehicular'::character varying, 'accessible'::character varying]::text[])` [name: 'evacuation_routes_route_type_check']
+  }
+
+  Indexes {
+    is_official_approved [type: btree, name: "idx_evac_routes_approved"]
+    destination_center_id [type: btree, name: "idx_evac_routes_center"]
+    route_status [type: btree, name: "idx_evac_routes_status"]
+    route_type [type: btree, name: "idx_evac_routes_type"]
+  }
+}
+
+Table "evacuation_route_waypoints" {
+  "id" BIGSERIAL [pk, increment]
+  "route_id" INTEGER [not null]
+  "sequence_order" SMALLINT [not null]
+  "latitude" NUMERIC(10,8) [not null]
+  "longitude" NUMERIC(11,8) [not null]
+  "instruction" VARCHAR(255)
+  "landmark_name" VARCHAR(120)
+
+  Indexes {
+    (route_id, sequence_order) [type: btree, name: "idx_route_waypoint"]
+  }
+}
+
+Table "hospitals" {
+  "id" SERIAL [pk, increment]
+  "name" VARCHAR(150) [not null]
+  "address" VARCHAR(255) [not null]
+  "latitude" NUMERIC(10,8) [not null]
+  "longitude" NUMERIC(11,8) [not null]
+  "emergency_contact" VARCHAR(60) [not null, default: 'Unverified']
+  "status" VARCHAR(40) [not null, default: 'Under Assessment']
+  "capacity" INTEGER [not null, default: 0]
+  "available_slots" INTEGER [not null, default: 0]
+  "facility_type" VARCHAR(40) [not null, default: 'Hospital']
+  "operating_hours" VARCHAR(100) [not null, default: 'Unverified']
+  "verification_status" VARCHAR(30) [not null, default: 'Unverified']
+  "coordinate_flag" VARCHAR(255)
+  "last_verified_at" TIMESTAMPTZ
+  "verified_by" INTEGER
+  "emergency_capable" BOOLEAN [not null, default: false]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `available_slots >= 0` [name: 'hospitals_available_slots_check']
+    `capacity >= 0` [name: 'hospitals_capacity_check']
+    `facility_type::text = ANY (ARRAY['Hospital'::character varying, 'Health Center'::character varying, 'Medical Clinic'::character varying, 'Birthing Home'::character varying, 'Laboratory'::character varying]::text[])` [name: 'hospitals_facility_type_check']
+    `status::text = ANY (ARRAY['Operational'::character varying, 'Full Capacity'::character varying, 'Critical Supplies'::character varying, 'Closed'::character varying, 'Under Assessment'::character varying]::text[])` [name: 'hospitals_status_check']
+    `verification_status::text = ANY (ARRAY['Verified'::character varying, 'Unverified'::character varying, 'Flagged'::character varying, 'Pending Verification'::character varying]::text[])` [name: 'hospitals_verification_status_check']
+  }
+
+  Indexes {
+    name [unique, name: "hospitals_name_key"]
+    (latitude, longitude) [type: btree, name: "idx_hospitals_coords"]
+    facility_type [type: btree, name: "idx_hospitals_facility_type"]
+    status [type: btree, name: "idx_hospitals_status"]
+    verification_status [type: btree, name: "idx_hospitals_verification_status"]
+  }
+}
+
+Table "incident_categories" {
+  "id" SERIAL [pk, increment]
+  "name" VARCHAR(100) [not null]
+  "description" VARCHAR(255)
+  "default_severity" VARCHAR(20) [not null, default: 'Medium']
+  "is_active" BOOLEAN [not null, default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "sort_order" INTEGER [not null, default: 0]
+  "updated_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Checks {
+    `default_severity::text = ANY (ARRAY['Low'::character varying, 'Medium'::character varying, 'High'::character varying, 'Critical'::character varying]::text[])` [name: 'incident_categories_default_severity_check']
+  }
+
+  Indexes {
+    name [unique, name: "incident_categories_name_key"]
+  }
+}
+
+Table "reports" {
+  "id" SERIAL [pk, increment]
+  "reference_number" VARCHAR(30)
+  "user_id" INTEGER [not null]
+  "category_id" INTEGER
+  "incident_type" VARCHAR(100) [not null]
+  "title" VARCHAR(180)
+  "description" TEXT [not null]
+  "latitude" NUMERIC(10,8) [not null]
+  "longitude" NUMERIC(11,8) [not null]
+  "address" VARCHAR(255)
+  "severity" VARCHAR(20) [not null, default: 'medium']
+  "status" VARCHAR(30) [not null, default: 'pending']
+  "is_public" BOOLEAN [not null, default: true]
+  "assigned_to" INTEGER
+  "verified_by" INTEGER
+  "verified_at" TIMESTAMPTZ
+  "resolved_at" TIMESTAMPTZ
+  "closed_by" INTEGER
+  "closure_reason" TEXT
+  "confirmed_resolved_at" TIMESTAMPTZ
+  "resident_confirmed_at" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "source_rescue_id" INTEGER
+
+  Checks {
+    `severity::text = ANY (ARRAY['low'::character varying, 'medium'::character varying, 'high'::character varying, 'critical'::character varying]::text[])` [name: 'reports_severity_check']
+    `status::text = ANY (ARRAY['pending'::character varying, 'verified'::character varying, 'dispatched'::character varying, 'responding'::character varying, 'on_site'::character varying, 'in_progress'::character varying, 'resolved'::character varying, 'false_alarm'::character varying]::text[])` [name: 'reports_status_check']
+  }
+
+  Indexes {
+    reference_number [unique, name: "reports_reference_number_key"]
+    assigned_to [type: btree, name: "idx_reports_assigned"]
+    (latitude, longitude) [type: btree, name: "idx_reports_coords"]
+    created_at [type: btree, name: "idx_reports_created"]
+    severity [type: btree, name: "idx_reports_severity"]
+    source_rescue_id [type: btree, unique, name: "idx_reports_source_rescue_unique"]
+    status [type: btree, name: "idx_reports_status"]
+    user_id [type: btree, name: "idx_reports_user"]
+  }
+}
+
+Table "incident_assignments" {
+  "id" SERIAL [pk, increment]
+  "report_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "assigned_by" INTEGER [not null]
+  "assignment_status" VARCHAR(30) [not null, default: 'Assigned']
+  "dispatch_instructions" TEXT
+  "assigned_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "accepted_at" TIMESTAMPTZ
+  "en_route_at" TIMESTAMPTZ
+  "on_scene_at" TIMESTAMPTZ
+  "completed_at" TIMESTAMPTZ
+
+  Checks {
+    `assignment_status::text = ANY (ARRAY['Assigned'::character varying, 'Accepted'::character varying, 'En Route'::character varying, 'On Scene'::character varying, 'Completed'::character varying, 'Reassigned'::character varying]::text[])` [name: 'incident_assignments_assignment_status_check']
+  }
+
+  Indexes {
+    report_id [type: btree, name: "idx_incident_assign_report"]
+    responder_user_id [type: btree, name: "idx_incident_assign_responder"]
+    assignment_status [type: btree, name: "idx_incident_assign_status"]
+    report_id [type: btree, unique, name: "uq_incident_assignments_active"]
+  }
+}
+
+Table "incident_attachments" {
+  "id" SERIAL [pk, increment]
+  "incident_id" INTEGER [not null]
+  "file_url" VARCHAR(255) [not null]
+  "file_name" VARCHAR(150) [not null]
+  "file_type" VARCHAR(50)
+  "file_size" INTEGER
+  "uploaded_by" INTEGER [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "evidence_type" VARCHAR(50) [not null, default: 'resident_submission']
+  "assignment_id" INTEGER
+  "file_data" BYTEA
+
+  Indexes {
+    incident_id [type: btree, name: "idx_incident_attachments_incident"]
+  }
+}
+
+Table "incident_status_history" {
+  "id" BIGSERIAL [pk, increment]
+  "incident_id" INTEGER [not null]
+  "old_status" VARCHAR(40)
+  "new_status" VARCHAR(40) [not null]
+  "changed_by" INTEGER [not null]
+  "remarks" TEXT
+  "is_internal_note" BOOLEAN [not null, default: false]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    created_at [type: btree, name: "idx_incident_history_created"]
+    incident_id [type: btree, name: "idx_incident_history_incident"]
+  }
+}
+
+Table "incident_updates" {
+  "id" BIGSERIAL [pk, increment]
+  "report_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "status_update" VARCHAR(40) [not null]
+  "work_notes" TEXT [not null]
+  "photo_url" VARCHAR(255)
+  "is_internal_only" BOOLEAN [not null, default: false]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    created_at [type: btree, name: "idx_incident_updates_created"]
+    is_internal_only [type: btree, name: "idx_incident_updates_privacy"]
+    report_id [type: btree, name: "idx_incident_updates_report"]
+    responder_user_id [type: btree, name: "idx_incident_updates_responder"]
+  }
+}
+
+Table "messages" {
+  "id" SERIAL [pk, increment]
+  "conversation_id" INTEGER [not null]
+  "sender_user_id" INTEGER [not null]
+  "client_message_id" VARCHAR(80)
+  "body" TEXT [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `char_length(TRIM(BOTH FROM body)) > 0` [name: 'messages_body_check']
+  }
+
+  Indexes {
+    (conversation_id, sender_user_id, client_message_id) [unique, name: "messages_conversation_id_sender_user_id_client_message_id_key"]
+    (conversation_id, created_at, id) [type: btree, name: "idx_messages_conversation_time"]
+  }
+}
+
+Table "message_read_status" {
+  "id" SERIAL [pk, increment]
+  "message_id" INTEGER [not null]
+  "conversation_id" INTEGER [not null]
+  "user_id" INTEGER [not null]
+  "read_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    (message_id, user_id) [unique, name: "message_read_status_message_id_user_id_key"]
+    (conversation_id, user_id) [type: btree, name: "idx_msg_read_conv_user"]
+  }
+}
+
+Table "notifications" {
+  "id" SERIAL [pk, increment]
+  "user_id" INTEGER
+  "title" VARCHAR(150) [not null]
+  "message" TEXT [not null]
+  "type" VARCHAR(50) [default: 'info']
+  "severity" VARCHAR(30) [not null, default: 'Medium']
+  "category" VARCHAR(30) [not null, default: 'Alert']
+  "is_read" BOOLEAN [not null, default: false]
+  "action_url" VARCHAR(255)
+  "related_entity_type" VARCHAR(60)
+  "related_entity_id" INTEGER
+  "created_by" INTEGER
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "advisory_type" VARCHAR(100)
+
+  Checks {
+    `category::text = ANY (ARRAY['Alert'::character varying, 'Dispatch'::character varying, 'General'::character varying, 'Report'::character varying, 'Rescue'::character varying, 'Broadcast'::character varying, 'System'::character varying, 'Incident'::character varying]::text[])` [name: 'notifications_category_check']
+    `severity::text = ANY (ARRAY['Low'::character varying, 'Medium'::character varying, 'Moderate'::character varying, 'High'::character varying, 'Critical'::character varying, 'Info'::character varying, 'Advisory'::character varying, 'Warning'::character varying]::text[])` [name: 'notifications_severity_check']
+  }
+
+  Indexes {
+    created_at [type: btree, name: "idx_notifications_created"]
+    severity [type: btree, name: "idx_notifications_severity"]
+    (related_entity_type, related_entity_id) [type: btree, unique, name: "uq_notifications_incident_resolved"]
+  }
+}
+
+Table "notification_recipients" {
+  "id" BIGSERIAL [pk, increment]
+  "notification_id" INTEGER [not null]
+  "user_id" INTEGER [not null]
+  "is_read" BOOLEAN [not null, default: false]
+  "read_at" TIMESTAMPTZ
+
+  Indexes {
+    (user_id, is_read) [type: btree, name: "idx_notif_recip_user"]
+    (notification_id, user_id) [type: btree, unique, name: "uq_notification_recipients_pair"]
+  }
+}
+
+Table "password_assistance_tickets" {
+  "id" SERIAL [pk, increment]
+  "ticket_reference" VARCHAR(40) [not null]
+  "user_id" INTEGER
+  "submitted_name" VARCHAR(120) [not null]
+  "submitted_email" VARCHAR(255) [not null]
+  "account_role" VARCHAR(30) [not null]
+  "description" TEXT [not null]
+  "status" VARCHAR(24) [not null, default: 'pending']
+  "reviewed_by" INTEGER
+  "reviewed_at" TIMESTAMPTZ
+  "decision_reason" TEXT
+  "password_reset_at" TIMESTAMPTZ
+  "request_ip" VARCHAR(45)
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "submitted_phone" VARCHAR(30)
+
+  Checks {
+    `account_role::text = ANY (ARRAY['resident'::character varying, 'responder'::character varying]::text[])` [name: 'password_assistance_tickets_account_role_check']
+    `status::text = ANY (ARRAY['pending'::character varying, 'in_review'::character varying, 'approved'::character varying, 'rejected'::character varying, 'resolved'::character varying]::text[])` [name: 'password_assistance_tickets_status_check']
+  }
+
+  Indexes {
+    ticket_reference [unique, name: "password_assistance_tickets_ticket_reference_key"]
+    `lower((submitted_email)::text)` [type: btree, name: "idx_pat_email_lower"]
+    (status, created_at [desc]) [type: btree, name: "idx_pat_status_created"]
+    user_id [type: btree, name: "idx_pat_user_id"]
+  }
+}
+
+Table "rescue_attachments" {
+  "id" SERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "file_url" VARCHAR(255) [not null]
+  "file_name" VARCHAR(150) [not null]
+  "file_type" VARCHAR(50)
+  "file_size" INTEGER
+  "uploaded_by" INTEGER [not null]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "evidence_type" VARCHAR(50) [not null, default: 'resident_submission']
+  "assignment_id" INTEGER
+  "file_data" BYTEA
+
+  Indexes {
+    rescue_id [type: btree, name: "idx_rescue_attachments_rescue"]
+  }
+}
+
+Table "rescue_categories" {
+  "id" SERIAL [pk, increment]
+  "name" VARCHAR(120) [not null]
+  "display_label" VARCHAR(160)
+  "description" TEXT
+  "sort_order" INTEGER [not null, default: 0]
+  "is_active" BOOLEAN [not null, default: true]
+  "created_at" TIMESTAMPTZ [not null, default: `now()`]
+  "updated_at" TIMESTAMPTZ [not null, default: `now()`]
+
+  Indexes {
+    name [unique, name: "rescue_categories_name_key"]
+  }
+}
+
+Table "rescue_outcomes" {
+  "id" SERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "primary_outcome" VARCHAR(40) [not null]
+  "total_rescued" SMALLINT [not null, default: 0]
+  "first_aid_count" SMALLINT [not null, default: 0]
+  "hospital_transport_count" SMALLINT [not null, default: 0]
+  "medical_facility_count" SMALLINT [not null, default: 0]
+  "evacuation_center_count" SMALLINT [not null, default: 0]
+  "still_assisting_count" SMALLINT [not null, default: 0]
+  "first_aid_actions" TEXT
+  "further_medical_recommended" BOOLEAN [not null, default: false]
+  "transport_required" BOOLEAN [not null, default: false]
+  "other_description" TEXT
+  "admin_coordination_required" BOOLEAN [not null, default: false]
+  "operational_notes" TEXT
+  "recorded_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `evacuation_center_count >= 0` [name: 'rescue_outcomes_evacuation_center_count_check']
+    `first_aid_count >= 0` [name: 'rescue_outcomes_first_aid_count_check']
+    `hospital_transport_count >= 0` [name: 'rescue_outcomes_hospital_transport_count_check']
+    `medical_facility_count >= 0` [name: 'rescue_outcomes_medical_facility_count_check']
+    `primary_outcome::text = ANY (ARRAY['first_aid'::character varying, 'hospital'::character varying, 'medical_facility'::character varying, 'evacuation_center'::character varying, 'other'::character varying]::text[])` [name: 'rescue_outcomes_primary_outcome_check']
+    `still_assisting_count >= 0` [name: 'rescue_outcomes_still_assisting_count_check']
+    `total_rescued >= 0` [name: 'rescue_outcomes_total_rescued_check']
+  }
+
+  Indexes {
+    rescue_id [unique, name: "rescue_outcomes_rescue_id_key"]
+    primary_outcome [type: btree, name: "idx_rescue_outcomes_outcome"]
+    rescue_id [type: btree, name: "idx_rescue_outcomes_rescue"]
+  }
+}
+
+Table "rescue_status_history" {
+  "id" BIGSERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "old_status" VARCHAR(40)
+  "new_status" VARCHAR(40) [not null]
+  "changed_by" INTEGER [not null]
+  "work_notes" TEXT
+  "photo_url" VARCHAR(255)
+  "is_internal_only" BOOLEAN [not null, default: false]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    rescue_id [type: btree, name: "idx_rescue_history_rescue"]
+  }
+}
+
+Table "rescue_transports" {
+  "id" SERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "destination_category" VARCHAR(30) [not null]
+  "hospital_id" INTEGER
+  "evacuation_center_id" INTEGER
+  "destination_name" VARCHAR(180) [not null]
+  "destination_facility_type" VARCHAR(50) [not null]
+  "destination_latitude" NUMERIC(10,8) [default: `NULL::numeric`]
+  "destination_longitude" NUMERIC(11,8) [default: `NULL::numeric`]
+  "people_count" SMALLINT
+  "people_count_category" VARCHAR(20) [not null, default: 'exact']
+  "route_distance_meters" INTEGER
+  "route_duration_seconds" INTEGER
+  "transport_status" VARCHAR(30) [not null, default: 'Pending']
+  "started_at" TIMESTAMPTZ
+  "arrived_at" TIMESTAMPTZ
+  "handed_over_at" TIMESTAMPTZ
+  "handover_confirmed" BOOLEAN [not null, default: false]
+  "handover_notes" TEXT
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `destination_category::text = ANY (ARRAY['hospital'::character varying, 'medical_facility'::character varying, 'evacuation_center'::character varying]::text[])` [name: 'rescue_transports_destination_category_check']
+    `people_count_category::text = ANY (ARRAY['exact'::character varying, 'more_than_10'::character varying, 'unknown'::character varying]::text[])` [name: 'rescue_transports_people_count_category_check']
+    `people_count IS NULL OR people_count >= 1` [name: 'rescue_transports_people_count_check']
+    `transport_status::text = ANY (ARRAY['Pending'::character varying, 'In Transit'::character varying, 'Arrived'::character varying, 'Handed Over'::character varying, 'Cancelled'::character varying]::text[])` [name: 'rescue_transports_transport_status_check']
+  }
+
+  Indexes {
+    rescue_id [type: btree, name: "idx_rescue_transports_rescue"]
+    transport_status [type: btree, name: "idx_rescue_transports_status"]
+  }
+}
+
+Table "rescue_updates" {
+  "id" BIGSERIAL [pk, increment]
+  "rescue_id" INTEGER [not null]
+  "responder_user_id" INTEGER [not null]
+  "status_update" VARCHAR(40) [not null]
+  "work_notes" TEXT [not null]
+  "photo_url" VARCHAR(255)
+  "is_internal_only" BOOLEAN [not null, default: false]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Indexes {
+    created_at [type: btree, name: "idx_rescue_updates_created"]
+    is_internal_only [type: btree, name: "idx_rescue_updates_privacy"]
+    rescue_id [type: btree, name: "idx_rescue_updates_rescue"]
+    responder_user_id [type: btree, name: "idx_rescue_updates_responder"]
+  }
+}
+
+Table "resident_verification_applications" {
+  "id" BIGSERIAL [pk, increment]
+  "user_id" INTEGER [not null]
+  "status" VARCHAR(30) [not null, default: 'pending_verification']
+  "id_photo_path" VARCHAR(500) [not null]
+  "id_photo_mime" VARCHAR(80) [not null]
+  "id_photo_size" INTEGER [not null]
+  "selfie_photo_path" VARCHAR(500) [not null]
+  "selfie_photo_mime" VARCHAR(80) [not null]
+  "selfie_photo_size" INTEGER [not null]
+  "submitted_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "reviewed_by" INTEGER
+  "reviewed_at" TIMESTAMPTZ
+  "rejection_reason" TEXT
+  "retention_expires_at" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "email_verified" BOOLEAN [not null, default: false]
+  "email_verified_at" TIMESTAMPTZ
+
+  Checks {
+    `status::text = ANY (ARRAY['pending_verification'::character varying, 'active'::character varying, 'rejected'::character varying]::text[])` [name: 'resident_verification_applications_status_check']
+  }
+
+  Indexes {
+    user_id [unique, name: "resident_verification_applications_user_id_key"]
+    (status, submitted_at [desc]) [type: btree, name: "idx_res_verif_status_submitted"]
+  }
+}
+
+Table "responder_assignment_history" {
+  "id" BIGSERIAL [pk, increment]
+  "responder_user_id" INTEGER [not null]
+  "assignment_type" VARCHAR(20) [not null]
+  "rescue_id" INTEGER
+  "incident_id" INTEGER
+  "status" VARCHAR(40) [not null]
+  "notes" TEXT
+  "recorded_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `assignment_type::text = ANY (ARRAY['rescue'::character varying, 'incident'::character varying]::text[])` [name: 'responder_assignment_history_assignment_type_check']
+  }
+
+  Indexes {
+    responder_user_id [type: btree, name: "idx_resp_hist_responder"]
+    assignment_type [type: btree, name: "idx_resp_hist_type"]
+  }
+}
+
+Table "responder_profiles" {
+  "id" SERIAL [pk, increment]
+  "user_id" INTEGER [not null]
+  "badge_number" VARCHAR(50) [not null]
+  "callsign" VARCHAR(50)
+  "assigned_unit" VARCHAR(120) [not null]
+  "department" VARCHAR(120) [not null, default: 'Barangay Bayanan Emergency Operations']
+  "specialization" VARCHAR(100)
+  "organization" VARCHAR(150)
+  "custom_organization" VARCHAR(150)
+  "designation" VARCHAR(120)
+  "service_id" VARCHAR(80)
+  "availability_status" VARCHAR(20) [not null, default: 'Off Duty']
+  "current_latitude" NUMERIC(10,8) [default: `NULL::numeric`]
+  "current_longitude" NUMERIC(11,8) [default: `NULL::numeric`]
+  "last_location_updated_at" TIMESTAMPTZ
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `availability_status::text = ANY (ARRAY['On Duty'::character varying, 'Off Duty'::character varying, 'Unavailable'::character varying]::text[])` [name: 'responder_profiles_availability_status_check']
+  }
+
+  Indexes {
+    badge_number [unique, name: "responder_profiles_badge_number_key"]
+    user_id [unique, name: "responder_profiles_user_id_key"]
+    availability_status [type: btree, name: "idx_responder_availability"]
+  }
+}
+
+Table "role_sequences" {
+  "role_id" INTEGER [pk, not null]
+  "role_name" VARCHAR(50) [not null]
+  "prefix" VARCHAR(10) [not null]
+  "next_val" INTEGER [not null, default: 1]
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `next_val >= 1` [name: 'role_sequences_next_val_check']
+  }
+
+  Indexes {
+    prefix [unique, name: "role_sequences_prefix_key"]
+    role_name [unique, name: "role_sequences_role_name_key"]
+  }
+}
+
+Table "system_settings" {
+  "id" SERIAL [pk, increment]
+  "setting_key" VARCHAR(100) [not null]
+  "category" VARCHAR(30) [not null, default: 'system']
+  "setting_value" TEXT
+  "description" VARCHAR(255)
+  "is_protected" BOOLEAN [not null, default: true]
+  "updated_by" INTEGER
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+
+  Checks {
+    `category::text = ANY (ARRAY['eoc'::character varying, 'evacuation'::character varying, 'dispatch'::character varying, 'system'::character varying]::text[])` [name: 'system_settings_category_check']
+  }
+
+  Indexes {
+    setting_key [unique, name: "system_settings_setting_key_key"]
+    category [type: btree, name: "idx_settings_category"]
+    setting_key [type: btree, name: "idx_settings_key"]
+  }
+}
+
+Table "user_profiles" {
+  "id" SERIAL [pk, increment]
+  "user_id" INTEGER [not null]
+  "first_name" VARCHAR(80) [not null]
+  "middle_name" VARCHAR(80)
+  "last_name" VARCHAR(80) [not null]
+  "phone_number" VARCHAR(30)
+  "street_address" VARCHAR(255)
+  "barangay" VARCHAR(100) [not null, default: 'Barangay Bayanan']
+  "city" VARCHAR(100) [not null, default: 'Muntinlupa City']
+  "province" VARCHAR(100) [not null, default: 'Metro Manila']
+  "postal_code" VARCHAR(20)
+  "verification_status" VARCHAR(40) [not null, default: 'Unverified Resident']
+  "barangay_id_number" VARCHAR(60)
+  "household_members_count" SMALLINT [not null, default: 1]
+  "emergency_contact_name" VARCHAR(120)
+  "emergency_contact_relationship" VARCHAR(60)
+  "emergency_contact_phone" VARCHAR(30)
+  "medical_notes" TEXT
+  "created_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "updated_at" TIMESTAMPTZ [not null, default: `CURRENT_TIMESTAMP`]
+  "location_verification_status" VARCHAR(32) [not null, default: 'pending_review']
+  "location_verification_method" VARCHAR(32) [not null, default: 'none']
+  "location_accuracy_meters" NUMERIC(8,2)
+  "location_boundary_distance_meters" NUMERIC(10,2)
+  "location_verified_lat" NUMERIC(10,7)
+  "location_verified_lng" NUMERIC(10,7)
+  "location_verified_at" TIMESTAMPTZ
+  "location_verified_by" INTEGER
+  "location_review_reason" TEXT
+
+  Checks {
+    `household_members_count >= 1` [name: 'user_profiles_household_members_count_check']
+    `location_verification_method::text = ANY (ARRAY['none'::character varying, 'gps'::character varying, 'manual_admin'::character varying]::text[])` [name: 'user_profiles_location_verification_method_check']
+    `location_verification_status::text = ANY (ARRAY['verified'::character varying, 'outside_boundary'::character varying, 'pending_review'::character varying, 'gps_denied'::character varying, 'gps_unavailable'::character varying, 'retry_required'::character varying]::text[])` [name: 'user_profiles_location_verification_status_check']
+    `verification_status::text = ANY (ARRAY['Unverified Resident'::character varying, 'Verified Resident'::character varying]::text[])` [name: 'user_profiles_verification_status_check']
+  }
+
+  Indexes {
+    user_id [unique, name: "user_profiles_user_id_key"]
+  }
+}
+
+Ref "users_role_id_fkey":"roles"."id" <? "users"."role_id" [update: cascade, delete: restrict]
+
+Ref "account_status_history_changed_by_fkey":"users"."id" <? "account_status_history"."changed_by" [delete: restrict]
+
+Ref "account_status_history_user_id_fkey":"users"."id" <? "account_status_history"."user_id" [delete: restrict]
+
+Ref "alerts_created_by_fkey":"users"."id" <? "alerts"."created_by" [delete: restrict]
+
+Ref "audit_logs_user_id_fkey":"users"."id" ?<? "audit_logs"."user_id" [delete: restrict]
+
+Ref "auth_security_logs_user_id_fkey":"users"."id" ?<? "auth_security_logs"."user_id" [delete: restrict]
+
+Ref "rescue_requests_confirmed_by_fkey":"users"."id" ?<? "rescue_requests"."confirmed_by" [delete: restrict]
+
+Ref "rescue_requests_user_id_fkey":"users"."id" <? "rescue_requests"."user_id" [delete: restrict]
+
+Ref "rescue_requests_verified_by_fkey":"users"."id" ?<? "rescue_requests"."verified_by" [delete: set null]
+
+Ref "rescue_assignments_assigned_by_fkey":"users"."id" <? "rescue_assignments"."assigned_by" [delete: restrict]
+
+Ref "rescue_assignments_rescue_id_fkey":"rescue_requests"."id" <? "rescue_assignments"."rescue_id" [delete: restrict]
+
+Ref "rescue_assignments_responder_user_id_fkey":"users"."id" <? "rescue_assignments"."responder_user_id" [delete: restrict]
+
+Ref "conversations_assignment_id_fkey":"rescue_assignments"."id" ?<? "conversations"."assignment_id" [delete: set null]
+
+Ref "conversations_rescue_id_fkey":"rescue_requests"."id" <? "conversations"."rescue_id" [delete: cascade]
+
+Ref "conversations_resident_user_id_fkey":"users"."id" <? "conversations"."resident_user_id" [delete: cascade]
+
+Ref "conversations_responder_user_id_fkey":"users"."id" <? "conversations"."responder_user_id" [delete: cascade]
+
+Ref "conversation_participants_conversation_id_fkey":"conversations"."id" <? "conversation_participants"."conversation_id" [delete: cascade]
+
+Ref "conversation_participants_user_id_fkey":"users"."id" <? "conversation_participants"."user_id" [delete: cascade]
+
+Ref "emergency_broadcast_logs_authorized_by_fkey":"users"."id" <? "emergency_broadcast_logs"."authorized_by" [delete: restrict]
+
+Ref "emergency_broadcast_logs_cancelled_by_fkey":"users"."id" ?<? "emergency_broadcast_logs"."cancelled_by" [delete: set null]
+
+Ref "emergency_broadcast_logs_category_id_fkey":"broadcast_categories"."id" ?<? "emergency_broadcast_logs"."category_id" [delete: set null]
+
+Ref "evacuation_center_facilities_center_id_fkey":"evacuation_centers"."id" <? "evacuation_center_facilities"."center_id" [delete: restrict]
+
+Ref "evacuation_routes_created_by_fkey":"users"."id" ?<? "evacuation_routes"."created_by" [delete: restrict]
+
+Ref "evacuation_routes_destination_center_id_fkey":"evacuation_centers"."id" <? "evacuation_routes"."destination_center_id" [delete: restrict]
+
+Ref "evacuation_route_waypoints_route_id_fkey":"evacuation_routes"."id" <? "evacuation_route_waypoints"."route_id" [delete: restrict]
+
+Ref "hospitals_verified_by_fkey":"users"."id" ?<? "hospitals"."verified_by" [delete: set null]
+
+Ref "reports_assigned_to_fkey":"users"."id" ?<? "reports"."assigned_to" [delete: restrict]
+
+Ref "reports_category_id_fkey":"incident_categories"."id" ?<? "reports"."category_id" [delete: restrict]
+
+Ref "reports_closed_by_fkey":"users"."id" ?<? "reports"."closed_by" [delete: restrict]
+
+Ref "reports_source_rescue_id_fkey":"rescue_requests"."id" ?<? "reports"."source_rescue_id" [delete: set null]
+
+Ref "reports_user_id_fkey":"users"."id" <? "reports"."user_id" [delete: restrict]
+
+Ref "reports_verified_by_fkey":"users"."id" ?<? "reports"."verified_by" [delete: restrict]
+
+Ref "incident_assignments_assigned_by_fkey":"users"."id" <? "incident_assignments"."assigned_by" [delete: restrict]
+
+Ref "incident_assignments_report_id_fkey":"reports"."id" <? "incident_assignments"."report_id" [delete: restrict]
+
+Ref "incident_assignments_responder_user_id_fkey":"users"."id" <? "incident_assignments"."responder_user_id" [delete: restrict]
+
+Ref "incident_attachments_assignment_id_fkey":"incident_assignments"."id" ?<? "incident_attachments"."assignment_id" [delete: set null]
+
+Ref "incident_attachments_incident_id_fkey":"reports"."id" <? "incident_attachments"."incident_id" [delete: restrict]
+
+Ref "incident_attachments_uploaded_by_fkey":"users"."id" <? "incident_attachments"."uploaded_by" [delete: restrict]
+
+Ref "incident_status_history_changed_by_fkey":"users"."id" <? "incident_status_history"."changed_by" [delete: restrict]
+
+Ref "incident_status_history_incident_id_fkey":"reports"."id" <? "incident_status_history"."incident_id" [delete: restrict]
+
+Ref "incident_updates_report_id_fkey":"reports"."id" <? "incident_updates"."report_id" [delete: restrict]
+
+Ref "incident_updates_responder_user_id_fkey":"users"."id" <? "incident_updates"."responder_user_id" [delete: restrict]
+
+Ref "messages_conversation_id_fkey":"conversations"."id" <? "messages"."conversation_id" [delete: cascade]
+
+Ref "messages_sender_user_id_fkey":"users"."id" <? "messages"."sender_user_id" [delete: restrict]
+
+Ref "message_read_status_conversation_id_fkey":"conversations"."id" <? "message_read_status"."conversation_id" [delete: cascade]
+
+Ref "message_read_status_message_id_fkey":"messages"."id" <? "message_read_status"."message_id" [delete: cascade]
+
+Ref "message_read_status_user_id_fkey":"users"."id" <? "message_read_status"."user_id" [delete: cascade]
+
+Ref "notifications_created_by_fkey":"users"."id" ?<? "notifications"."created_by" [delete: restrict]
+
+Ref "notifications_user_id_fkey":"users"."id" ?<? "notifications"."user_id" [delete: restrict]
+
+Ref "notification_recipients_notification_id_fkey":"notifications"."id" <? "notification_recipients"."notification_id" [delete: restrict]
+
+Ref "notification_recipients_user_id_fkey":"users"."id" <? "notification_recipients"."user_id" [delete: restrict]
+
+Ref "password_assistance_tickets_reviewed_by_fkey":"users"."id" ?<? "password_assistance_tickets"."reviewed_by" [delete: set null]
+
+Ref "password_assistance_tickets_user_id_fkey":"users"."id" ?<? "password_assistance_tickets"."user_id" [delete: set null]
+
+Ref "rescue_attachments_assignment_id_fkey":"rescue_assignments"."id" ?<? "rescue_attachments"."assignment_id" [delete: set null]
+
+Ref "rescue_attachments_rescue_id_fkey":"rescue_requests"."id" <? "rescue_attachments"."rescue_id" [delete: restrict]
+
+Ref "rescue_attachments_uploaded_by_fkey":"users"."id" <? "rescue_attachments"."uploaded_by" [delete: restrict]
+
+Ref "rescue_outcomes_rescue_id_fkey":"rescue_requests"."id" <? "rescue_outcomes"."rescue_id" [delete: cascade]
+
+Ref "rescue_outcomes_responder_user_id_fkey":"users"."id" <? "rescue_outcomes"."responder_user_id" [delete: restrict]
+
+Ref "rescue_status_history_changed_by_fkey":"users"."id" <? "rescue_status_history"."changed_by" [delete: restrict]
+
+Ref "rescue_status_history_rescue_id_fkey":"rescue_requests"."id" <? "rescue_status_history"."rescue_id" [delete: restrict]
+
+Ref "rescue_transports_evacuation_center_id_fkey":"evacuation_centers"."id" ?<? "rescue_transports"."evacuation_center_id" [delete: restrict]
+
+Ref "rescue_transports_hospital_id_fkey":"hospitals"."id" ?<? "rescue_transports"."hospital_id" [delete: restrict]
+
+Ref "rescue_transports_rescue_id_fkey":"rescue_requests"."id" <? "rescue_transports"."rescue_id" [delete: cascade]
+
+Ref "rescue_transports_responder_user_id_fkey":"users"."id" <? "rescue_transports"."responder_user_id" [delete: restrict]
+
+Ref "rescue_updates_rescue_id_fkey":"rescue_requests"."id" <? "rescue_updates"."rescue_id" [delete: restrict]
+
+Ref "rescue_updates_responder_user_id_fkey":"users"."id" <? "rescue_updates"."responder_user_id" [delete: restrict]
+
+Ref "resident_verification_applications_reviewed_by_fkey":"users"."id" ?<? "resident_verification_applications"."reviewed_by" [delete: set null]
+
+Ref "resident_verification_applications_user_id_fkey":"users"."id" <? "resident_verification_applications"."user_id" [delete: cascade]
+
+Ref "responder_assignment_history_incident_id_fkey":"reports"."id" ?<? "responder_assignment_history"."incident_id" [delete: restrict]
+
+Ref "responder_assignment_history_rescue_id_fkey":"rescue_requests"."id" ?<? "responder_assignment_history"."rescue_id" [delete: restrict]
+
+Ref "responder_assignment_history_responder_user_id_fkey":"users"."id" <? "responder_assignment_history"."responder_user_id" [delete: restrict]
+
+Ref "responder_profiles_user_id_fkey":"users"."id" <? "responder_profiles"."user_id" [delete: restrict]
+
+Ref "role_sequences_role_id_fkey":"roles"."id" <? "role_sequences"."role_id" [delete: restrict]
+
+Ref "system_settings_updated_by_fkey":"users"."id" ?<? "system_settings"."updated_by" [delete: restrict]
+
+Ref "user_profiles_location_verified_by_fkey":"users"."id" ?<? "user_profiles"."location_verified_by" [delete: set null]
+
+Ref "user_profiles_user_id_fkey":"users"."id" <? "user_profiles"."user_id" [delete: restrict]

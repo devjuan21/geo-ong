@@ -15,7 +15,7 @@
  */
 
 let allAssignments = [];
-let currentFilter = 'All';
+let currentFilter = 'Pending';
 let currentSearchQuery = '';
 let activeAssignmentDetail = null;
 let detailMap = null;
@@ -26,6 +26,15 @@ let completionPhotoBase64 = null;
 let completionCameraStream = null;
 let statusUpdateInFlight = false;
 let progressUpdateInFlight = false;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function formatAssignmentDateTime(value) {
   if (!value) return '—';
@@ -264,7 +273,7 @@ window.filterAssignments = function (status) {
   currentFilter = status;
 
   // Update tab buttons styling
-  const tabs = ['All', 'Pending', 'Completed'];
+  const tabs = ['Pending', 'Completed', 'All'];
   tabs.forEach(tab => {
     const btn = document.getElementById(`tab-assign-${tab.toLowerCase().replace(/\s+/g, '-')}`);
     if (btn) {
@@ -290,7 +299,22 @@ function renderFilteredAssignments() {
   const emptyText = document.getElementById('assign-empty-text');
   if (!container) return;
 
-  let filtered = [...allAssignments];
+  // Deduplicate by (assignmentType, dbId/id) and sort strictly newest submitted record first (created_at DESC)
+  const dedupedMap = new Map();
+  (allAssignments || []).forEach((item) => {
+    const key = `${item.assignmentType || 'item'}:${item.dbId || item.id || item.referenceNumber}`;
+    if (!dedupedMap.has(key)) dedupedMap.set(key, item);
+  });
+  let filtered = Array.from(dedupedMap.values());
+
+  filtered.sort((a, b) => {
+    const ta = new Date(a.submittedAt || 0).getTime() || 0;
+    const tb = new Date(b.submittedAt || 0).getTime() || 0;
+    if (tb !== ta) return tb - ta;
+    const idDiff = (Number(b.dbId) || 0) - (Number(a.dbId) || 0);
+    if (idDiff !== 0) return idDiff;
+    return String(a.assignmentType || '').localeCompare(String(b.assignmentType || ''));
+  });
 
   // Apply tab status filter
   if (currentFilter !== 'All') {
@@ -368,7 +392,10 @@ function renderFilteredAssignments() {
         </div>
 
         <div>
-          <h4 class="font-bold text-sm sm:text-base text-[#202020]">${a.title || a.category}</h4>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h4 class="font-bold text-sm sm:text-base text-[#202020]">${a.title || a.category}</h4>
+            ${!isRescue && a.category && a.title && a.category !== a.title ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">${a.category}</span>` : ''}
+          </div>
           <p class="text-xs text-[#777777] mt-1 flex items-center gap-1">
             <svg class="w-3.5 h-3.5 text-[#F5B900] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
             <span class="truncate">${a.location || 'Barangay Bayanan'}</span>
@@ -473,13 +500,18 @@ window.openAssignmentDetails = async function (id) {
         const name = ev.fileName || ev.file_name || 'Photo Evidence';
         const timeStr = formatAssignmentDateTime(ev.createdAt || ev.created_at);
         const uploaderStr = showUploader && ev.uploadedByName ? `${ev.uploadedByName} • ` : '';
+        const safeUrl = escapeHtml(url);
+        const safeName = escapeHtml(name);
         return `
-          <div class="group rounded-md border border-slate-200 bg-white overflow-hidden shadow-subtle cursor-pointer hover:border-[#F5B900] transition-colors" onclick="window.open('${url}', '_blank')">
-            <div class="h-24 w-full bg-[#F7F7F7] flex items-center justify-center overflow-hidden">
-              <img src="${url}" alt="${name}" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform">
+          <div class="group rounded-md border border-slate-200 bg-white overflow-hidden shadow-subtle cursor-pointer hover:border-[#F5B900] transition-colors" onclick="window.open('${safeUrl}', '_blank', 'noopener')">
+            <div class="relative h-24 w-full bg-[#F7F7F7] flex items-center justify-center overflow-hidden">
+              <span class="geosafe-img-loading text-[10px] text-[#777777]">Loading...</span>
+              <img src="${safeUrl}" alt="${safeName}" class="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:scale-[1.03] transition-all"
+                onload="this.classList.remove('opacity-0'); const l=this.parentElement.querySelector('.geosafe-img-loading'); if(l) l.remove();"
+                onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'p-2 text-[10px] text-center text-[#777777] flex flex-col items-center justify-center gap-1 h-full\\'><span>Photo unavailable</span><button type=\\'button\\' onclick=\\'event.stopPropagation(); window.retryResponderEvidenceImage(this)\\' data-src=\\'${safeUrl}\\' data-alt=\\'${safeName}\\' class=\\'text-[10px] font-bold text-[#0A58CA] underline\\'>Retry</button></div>';">
             </div>
             <div class="px-2 py-1.5 border-t border-slate-200">
-              <p class="text-[10px] font-semibold text-[#202020] truncate">${uploaderStr}${timeStr}</p>
+              <p class="text-[10px] font-semibold text-[#202020] truncate">${escapeHtml(uploaderStr)}${escapeHtml(timeStr)}</p>
             </div>
           </div>
         `;
@@ -539,6 +571,29 @@ window.openAssignmentDetails = async function (id) {
   } catch (err) {
     GeoSafeResponderUI.showToast(err.message || 'Could not open assignment details.', 'error');
   }
+};
+
+window.retryResponderEvidenceImage = function (btn) {
+  const box = btn && btn.closest ? btn.closest('.relative') || btn.parentElement?.parentElement : null;
+  const rawSrc = btn?.getAttribute('data-src') || '';
+  const alt = btn?.getAttribute('data-alt') || 'Photo Evidence';
+  if (!box || !rawSrc) return;
+  const sep = rawSrc.includes('?') ? '&' : '?';
+  const nextSrc = `${rawSrc}${sep}_retry=${Date.now()}`;
+  box.innerHTML = `<span class="geosafe-img-loading text-[10px] text-[#777777]">Loading...</span>`;
+  const img = document.createElement('img');
+  img.src = nextSrc;
+  img.alt = alt;
+  img.className = 'absolute inset-0 w-full h-full object-cover opacity-0 group-hover:scale-[1.03] transition-all';
+  img.onload = () => {
+    img.classList.remove('opacity-0');
+    const l = box.querySelector('.geosafe-img-loading');
+    if (l) l.remove();
+  };
+  img.onerror = () => {
+    box.innerHTML = `<div class="p-2 text-[10px] text-center text-[#777777] flex flex-col items-center justify-center gap-1 h-full"><span>Photo unavailable</span><button type="button" onclick="event.stopPropagation(); window.retryResponderEvidenceImage(this)" data-src="${escapeHtml(rawSrc)}" data-alt="${escapeHtml(alt)}" class="text-[10px] font-bold text-[#0A58CA] underline">Retry</button></div>`;
+  };
+  box.appendChild(img);
 };
 
 window.closeAssignmentDetails = function () {
@@ -614,7 +669,8 @@ function renderIncidentVerificationPanel(assignment) {
   const section = document.getElementById('dtl-incident-verify-section');
   if (!section) return;
 
-  if (!assignment || assignment.isUnassignedIncoming) {
+  const isRescue = String(assignment?.assignmentType || '').toLowerCase() === 'rescue';
+  if (!assignment || assignment.isUnassignedIncoming || isRescue) {
     section.classList.add('hidden');
     return;
   }
@@ -628,13 +684,12 @@ function renderIncidentVerificationPanel(assignment) {
   const isVerified = Boolean(assignment.isPublic || assignment.verifiedAt);
   const rawStatus = String(assignment.rawStatus || '').toLowerCase();
   const isRejected = rawStatus === 'false_alarm' || rawStatus === 'dismissed' || rawStatus === 'cancelled' || String(assignment.status || '').toLowerCase() === 'cancelled';
-  const isRescue = assignment.assignmentType === 'rescue';
   const hazardWrap = document.getElementById('dtl-verify-hazard-wrap');
   const hazardSelect = document.getElementById('dtl-verify-hazard-type');
 
   if (badgeEl) {
     if (isVerified) {
-      badgeEl.textContent = isRescue ? 'Verified • Linked Hazard Public' : 'Verified • Public';
+      badgeEl.textContent = 'Verified • Public';
       badgeEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-[#278653] border border-emerald-200';
     } else if (isRejected) {
       badgeEl.textContent = 'Rejected • Private';
@@ -646,29 +701,15 @@ function renderIncidentVerificationPanel(assignment) {
   }
 
   if (hazardWrap && hazardSelect) {
-    hazardWrap.classList.toggle('hidden', !isRescue || isVerified || isRejected);
-    if (isRescue && !isVerified && !isRejected) {
-      const catLower = `${assignment.category || ''} ${assignment.title || ''}`.toLowerCase();
-      hazardSelect.value = catLower.includes('fire') ? 'Fire' : (catLower.includes('flood') ? 'Flood' : '');
-    }
+    hazardWrap.classList.add('hidden');
+    hazardSelect.value = '';
   }
 
   const verifyBtnEl = document.getElementById('btn-verify-incident');
-  const statusNorm = String(assignment.status || '').toLowerCase();
-  const isRescueOnScene = Boolean(
-    assignment.onSceneAt ||
-    ['on scene', 'on site', 'in progress', 'completed', 'resolved'].includes(statusNorm)
-  );
   if (verifyBtnEl) {
-    if (isRescue) {
-      verifyBtnEl.textContent = 'Verify & Publish Public Awareness';
-      verifyBtnEl.disabled = !isRescueOnScene;
-      verifyBtnEl.title = isRescueOnScene ? '' : 'Arrive On Scene to verify and publish public awareness';
-    } else {
-      verifyBtnEl.textContent = 'Verify Situation';
-      verifyBtnEl.disabled = false;
-      verifyBtnEl.title = '';
-    }
+    verifyBtnEl.textContent = 'Verify Situation';
+    verifyBtnEl.disabled = false;
+    verifyBtnEl.title = '';
   }
 
   if (isVerified || isRejected) {
@@ -718,17 +759,10 @@ window.claimAndRespondIncident = async function () {
 
 window.submitIncidentVerification = async function (action) {
   if (!activeAssignmentDetail) return;
+  const isRescue = String(activeAssignmentDetail.assignmentType || '').toLowerCase() === 'rescue';
+  if (isRescue) return;
   const reasonEl = document.getElementById('dtl-verify-reason');
   const reason = reasonEl ? reasonEl.value.trim() : '';
-  const isRescue = activeAssignmentDetail.assignmentType === 'rescue';
-  const hazardEl = document.getElementById('dtl-verify-hazard-type');
-  const hazardType = hazardEl ? hazardEl.value.trim() : '';
-
-  if (action === 'verify' && isRescue && !['Fire', 'Flood'].includes(hazardType)) {
-    GeoSafeResponderUI.showToast('Please select the verified hazard type (Fire or Flood).', 'warning');
-    if (hazardEl) hazardEl.focus();
-    return;
-  }
 
   if (action === 'reject' && !reason) {
     GeoSafeResponderUI.showToast('Please enter a rejection reason before rejecting.', 'warning');
@@ -748,7 +782,6 @@ window.submitIncidentVerification = async function (action) {
       body: JSON.stringify({
         action,
         reason,
-        hazardType: isRescue ? hazardType : undefined,
         assignmentType: activeAssignmentDetail.assignmentType || 'incident',
       }),
     });
@@ -973,11 +1006,7 @@ function renderResponderArrivedState(destLabel) {
 }
 
 function escapeHtmlNav(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return escapeHtml(str);
 }
 
 function showNavigationError(message, allowRetry = true) {
@@ -1131,31 +1160,22 @@ function stopAssignmentNavigation({ clearRoute = true, userPaused = false, prese
 function updateResponderGpsMarker(gps) {
   if (!detailMap || typeof L === 'undefined') return;
   clearAmbientGpsMarker();
-  const latLng = [gps.lat, gps.lng];
-
-  const hasLayer = typeof detailMap.hasLayer === 'function';
-  if (!navState.responderMarker || (hasLayer && !detailMap.hasLayer(navState.responderMarker))) {
-    const userIcon = GeoSafeMapping.createCustomIcon('user');
-    navState.responderMarker = L.marker(latLng, { icon: userIcon, zIndexOffset: 500 })
-      .addTo(detailMap)
-      .bindPopup('<strong>Your Current Location</strong>');
-  } else {
-    navState.responderMarker.setLatLng(latLng);
-  }
-
-  if (Number.isFinite(gps.accuracy) && gps.accuracy > 0) {
-    if (!navState.responderAccuracyCircle || (hasLayer && !detailMap.hasLayer(navState.responderAccuracyCircle))) {
-      navState.responderAccuracyCircle = L.circle(latLng, {
-        radius: Math.min(gps.accuracy, 500),
-        color: '#3478C7',
-        weight: 1,
-        fillColor: '#3478C7',
-        fillOpacity: 0.12,
-      }).addTo(detailMap);
-    } else {
-      navState.responderAccuracyCircle.setLatLng(latLng);
-      navState.responderAccuracyCircle.setRadius(Math.min(gps.accuracy, 500));
-    }
+  if (window.GeoSafeMapping && typeof window.GeoSafeMapping.renderLiveGpsMarker === 'function') {
+    const markerState = {
+      marker: navState.responderMarker,
+      accuracyCircle: navState.responderAccuracyCircle,
+      continuousHeading: navState.responderContinuousHeading || null,
+      _compassUnsub: navState.responderCompassUnsub || null,
+    };
+    window.GeoSafeMapping.renderLiveGpsMarker(detailMap, markerState, gps, {
+      title: 'Your Current Location',
+      zIndexOffset: 500,
+    });
+    navState.responderMarker = markerState.marker;
+    navState.responderAccuracyCircle = markerState.accuracyCircle;
+    navState.responderContinuousHeading = markerState.continuousHeading;
+    navState.responderCompassUnsub = markerState._compassUnsub;
+    return;
   }
 }
 
@@ -2032,7 +2052,7 @@ window.executeStatusChange = async function () {
   }
 
   try {
-    await window.geoSafeStore.updateAssignmentStatus(activeAssignmentDetail.id, targetStatus, workNotes, photoToSend);
+    const statusRes = await window.geoSafeStore.updateAssignmentStatus(activeAssignmentDetail.id, targetStatus, workNotes, photoToSend);
     closeStatusConfirmModal();
     completionPhotoBase64 = null;
     activeAssignmentDetail.status = targetStatus;
@@ -2044,8 +2064,9 @@ window.executeStatusChange = async function () {
     }
 
     const typeLabel = activeAssignmentDetail.assignmentType === 'rescue' ? 'Rescue' : 'Incident';
-    const successMsg =
-      targetStatus === 'Accepted'
+    const successMsg = statusRes && statusRes.alreadyCompleted
+      ? `${typeLabel} task was already completed and synced.`
+      : targetStatus === 'Accepted'
         ? `${typeLabel} assignment accepted successfully.`
         : `Assignment status updated to "${targetStatus}".`;
     GeoSafeResponderUI.showToast(successMsg, 'success');
@@ -2268,11 +2289,7 @@ window.submitProgressUpdate = async function () {
 let loadedRecommendedFacilities = [];
 
 function escapeOutcomeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return escapeHtml(str);
 }
 
 function formatRouteDist(meters) {
@@ -2375,16 +2392,18 @@ function renderRescueOutcomePanel(assignment) {
   }
 
   if (form) {
-    form.classList.toggle('hidden', !canEdit);
-    if (canEdit) {
-      const neededCheck = document.getElementById('out-transport-needed');
+    const activeTransports = transports.filter(
+      (tr) => String(tr.transportStatus || '') !== 'Cancelled'
+    );
+    const showTransportForm = canEdit && activeTransports.length === 0;
+    form.classList.toggle('hidden', !showTransportForm);
+    if (showTransportForm) {
       const picker = document.getElementById('out-destination-picker');
       const typeSelect = document.getElementById('out-transport-type');
       const destSelect = document.getElementById('out-rec-destination');
       const statusEl = document.getElementById('out-rec-status');
       loadedRecommendedFacilities = [];
-      if (neededCheck) neededCheck.checked = false;
-      if (picker) picker.classList.add('hidden');
+      if (picker) picker.classList.remove('hidden');
       if (typeSelect) typeSelect.value = '';
       if (destSelect) {
         destSelect.disabled = true;
@@ -2394,24 +2413,6 @@ function renderRescueOutcomePanel(assignment) {
     }
   }
 }
-
-window.toggleOptionalTransportPicker = function () {
-  const needed = Boolean(document.getElementById('out-transport-needed')?.checked);
-  const picker = document.getElementById('out-destination-picker');
-  const typeSelect = document.getElementById('out-transport-type');
-  const destSelect = document.getElementById('out-rec-destination');
-  const statusEl = document.getElementById('out-rec-status');
-  if (picker) picker.classList.toggle('hidden', !needed);
-  if (!needed) {
-    loadedRecommendedFacilities = [];
-    if (typeSelect) typeSelect.value = '';
-    if (destSelect) {
-      destSelect.disabled = true;
-      destSelect.innerHTML = '<option value="">Select destination type first...</option>';
-    }
-    if (statusEl) statusEl.classList.add('hidden');
-  }
-};
 
 window.handleTransportTypeChange = function () {
   const recCat = document.getElementById('out-transport-type')?.value || '';

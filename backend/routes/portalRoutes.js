@@ -17,7 +17,10 @@ const {
   emitPublicVerifiedReport,
 } = require('../services/socketService');
 const { getArrivalConfig, computeHaversineMeters } = require('../config/arrivalConfig');
+const { dispatchIncidentResolvedCommunityBroadcast } = require('../services/incidentResolutionService');
 const { getEocLocation } = require('../config/eocConfig');
+const { saveEvidencePhoto } = require('../services/privateStorageService');
+const { dispatchVerifiedIncidentEmails } = require('../services/notificationEmailService');
 
 const router = express.Router();
 
@@ -29,7 +32,7 @@ const ALLOWED_IMAGE_MIME_TYPES = {
 };
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10MB
 
-function parseAndSaveBase64Photo(rawPhoto, subDir, prefix) {
+async function parseAndSaveBase64Photo(rawPhoto, subDir, prefix, evidenceType = 'resident_submission') {
   if (!rawPhoto) return null;
   const dataUrl = typeof rawPhoto === 'string' ? rawPhoto.trim() : String(rawPhoto.dataUrl || rawPhoto.url || '').trim();
   if (!dataUrl) return null;
@@ -65,17 +68,21 @@ function parseAndSaveBase64Photo(rawPhoto, subDir, prefix) {
     throw err;
   }
 
-  const uploadDir = path.join(__dirname, '..', '..', 'frontend', 'assets', 'uploads', subDir);
-  fs.mkdirSync(uploadDir, { recursive: true });
   const fileName = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const fullPath = path.join(uploadDir, fileName);
-  fs.writeFileSync(fullPath, buffer);
+  const saved = await saveEvidencePhoto({
+    category: subDir,
+    evidenceType,
+    fileName,
+    buffer,
+    mimeType: mimeType === 'image/jpg' ? 'image/jpeg' : mimeType,
+  });
 
   return {
-    fileName,
-    publicUrl: `/assets/uploads/${subDir}/${fileName}`,
+    fileName: saved.fileName,
+    publicUrl: saved.publicUrl,
     mimeType: mimeType === 'image/jpg' ? 'image/jpeg' : mimeType,
     byteLength: buffer.length,
+    fileData: saved.storageMode === 'supabase' ? null : buffer,
   };
 }
 
@@ -298,7 +305,7 @@ router.get('/dashboard/summary', requireRole('resident', 'admin'), async (req, r
 router.get('/reports/public', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      "SELECT id, reference_number, incident_type, title, description, latitude, longitude, address, status, created_at FROM reports WHERE is_public = TRUE AND status IN ('verified', 'dispatched', 'responding', 'on_site', 'in_progress') ORDER BY created_at DESC LIMIT 50"
+      "SELECT id, reference_number, incident_type, title, description, latitude, longitude, address, status, created_at FROM reports WHERE is_public = TRUE AND source_rescue_id IS NULL AND status IN ('verified', 'dispatched', 'responding', 'on_site', 'in_progress') ORDER BY created_at DESC LIMIT 50"
     );
     return res.json(rows.map((r) => formatReportForPortal(r)));
   } catch (err) {
@@ -623,9 +630,27 @@ router.post('/rescue-requests', requireRole('resident', 'admin'), async (req, re
     photos,
   } = req.body || {};
 
-  const emergencyLabel = String(emergencyType || '').trim().slice(0, 100);
+  let emergencyLabel = String(emergencyType || '').trim().slice(0, 120);
   if (!emergencyLabel) {
     return res.status(400).json({ error: 'Emergency condition is required.' });
+  }
+
+  try {
+    const [catRows] = await pool.query(
+      `SELECT id, name, display_label, is_active
+       FROM rescue_categories
+       WHERE LOWER(name) = LOWER(?) OR LOWER(display_label) = LOWER(?)
+       ORDER BY is_active DESC, id ASC
+       LIMIT 1`,
+      [emergencyLabel, emergencyLabel]
+    );
+    if (!catRows.length || !catRows[0].is_active) {
+      return res.status(400).json({ error: 'Selected rescue category is invalid or currently inactive.' });
+    }
+    emergencyLabel = String(catRows[0].name || emergencyLabel).slice(0, 100);
+  } catch (catErr) {
+    console.error('[Portal API] Rescue category validation failed:', catErr.message);
+    return res.status(503).json({ error: 'Unable to validate rescue category.' });
   }
 
   const parsePositiveWhole = (val) => {
@@ -758,7 +783,7 @@ router.post('/rescue-requests', requireRole('resident', 'admin'), async (req, re
   const savedPhotos = [];
   try {
     for (let i = 0; i < Math.min(rawPhotoList.length, 5); i++) {
-      const parsed = parseAndSaveBase64Photo(rawPhotoList[i], 'rescues', `RES-${req.user.id}-${i}`);
+      const parsed = await parseAndSaveBase64Photo(rawPhotoList[i], 'rescues', `RES-${req.user.id}-${i}`, 'resident_submission');
       if (parsed) savedPhotos.push(parsed);
     }
   } catch (photoErr) {
@@ -830,9 +855,9 @@ router.post('/rescue-requests', requireRole('resident', 'admin'), async (req, re
     for (const sp of savedPhotos) {
       await conn.query(
         `INSERT INTO rescue_attachments
-           (rescue_id, file_url, file_name, file_type, file_size, uploaded_by)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [result.insertId, sp.publicUrl, sp.fileName, sp.mimeType, sp.byteLength, req.user.id]
+           (rescue_id, file_url, file_name, file_type, file_size, uploaded_by, file_data)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [result.insertId, sp.publicUrl, sp.fileName, sp.mimeType, sp.byteLength, req.user.id, sp.fileData || null]
       );
     }
 
@@ -977,6 +1002,38 @@ router.get('/broadcast-categories', async (req, res) => {
   } catch (err) {
     console.error('[Portal API] GET /broadcast-categories failed:', err.message);
     return res.status(503).json({ error: 'Unable to load broadcast categories' });
+  }
+});
+
+router.get('/incident-categories', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const [rows] = await pool.query(
+      `SELECT id, name, description, default_severity, sort_order
+       FROM incident_categories
+       WHERE is_active = TRUE
+       ORDER BY sort_order ASC, id ASC`
+    );
+    return res.json({ categories: rows });
+  } catch (err) {
+    console.error('[Portal API] GET /incident-categories failed:', err.message);
+    return res.status(503).json({ error: 'Unable to load incident categories' });
+  }
+});
+
+router.get('/rescue-categories', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const [rows] = await pool.query(
+      `SELECT id, name, display_label, description, sort_order
+       FROM rescue_categories
+       WHERE is_active = TRUE
+       ORDER BY sort_order ASC, id ASC`
+    );
+    return res.json({ categories: rows });
+  } catch (err) {
+    console.error('[Portal API] GET /rescue-categories failed:', err.message);
+    return res.status(503).json({ error: 'Unable to load rescue categories' });
   }
 });
 
@@ -1163,7 +1220,9 @@ router.get('/evacuation-routes', async (req, res) => {
 router.get('/emergency-facilities', async (req, res) => {
   try {
     const [hospitalRows] = await pool.query('SELECT * FROM hospitals ORDER BY name ASC');
-    const [evacRows] = await pool.query('SELECT * FROM evacuation_centers ORDER BY name ASC');
+    const [evacRows] = await pool.query(
+      'SELECT id, name, address, barangay, latitude, longitude, status, contact_person, contact_phone, contact_number FROM evacuation_centers ORDER BY name ASC'
+    );
 
     const { isPointInsideBayanan, isExcludedEvacuationCenter } = require('../utils/bayananBoundary');
     const facilities = [
@@ -1187,24 +1246,31 @@ router.get('/emergency-facilities', async (req, res) => {
       })),
       ...evacRows
         .filter((e) => !isExcludedEvacuationCenter(e) && (String(e.barangay || '').toLowerCase().includes('bayanan') || isPointInsideBayanan(e.latitude, e.longitude)))
-        .map((e) => ({
-          ...e,
-          id: `EVAC-${e.id}`,
-          dbId: e.id,
-          name: e.name,
-          type: 'Evacuation Center',
-          category: 'Evacuation Center',
-          address: e.address || 'Barangay Bayanan, Muntinlupa City',
-          phone: e.contact_phone || e.contact_number || '',
-          latitude: Number(e.latitude),
-          longitude: Number(e.longitude),
-          coordinates: {
-            lat: Number(e.latitude),
-            lng: Number(e.longitude),
-          },
-          is_operational: e.status === 'Full / Closed' ? 0 : 1,
-          isOperational: e.status !== 'Full / Closed',
-        })),
+        .map((e) => {
+          const isConfirmedOpen = ['Open for Accommodation', 'Open - Accommodating', 'OPEN-ACCOMMODATING'].includes(e.status);
+          const displayStatus = ['Open - Accommodating', 'OPEN-ACCOMMODATING'].includes(e.status)
+            ? 'Open for Accommodation'
+            : e.status;
+          return {
+            ...e,
+            status: displayStatus,
+            id: `EVAC-${e.id}`,
+            dbId: e.id,
+            name: e.name,
+            type: 'Evacuation Center',
+            category: 'Evacuation Center',
+            address: e.address || 'Barangay Bayanan, Muntinlupa City',
+            phone: e.contact_phone || e.contact_number || '',
+            latitude: Number(e.latitude),
+            longitude: Number(e.longitude),
+            coordinates: {
+              lat: Number(e.latitude),
+              lng: Number(e.longitude),
+            },
+            is_operational: isConfirmedOpen ? 1 : 0,
+            isOperational: isConfirmedOpen,
+          };
+        }),
     ];
 
     return res.json(facilities);
@@ -1337,12 +1403,12 @@ async function loadResponderAssignmentsForUser(userId, isAdmin = false) {
          ) ia ON TRUE
          LEFT JOIN users u ON r.user_id = u.id
          LEFT JOIN user_profiles up ON r.user_id = up.user_id
-         WHERE r.status NOT IN ('false_alarm', 'dismissed')
+         WHERE LOWER(r.status) NOT IN ('false_alarm', 'dismissed', 'rejected')
            AND r.source_rescue_id IS NULL
            AND (
              ia.responder_user_id IS NOT NULL
              OR r.assigned_to IS NOT NULL
-             OR (r.assigned_to IS NULL AND ia.id IS NULL AND r.status IN ('pending', 'verified'))
+             OR (r.assigned_to IS NULL AND ia.id IS NULL AND LOWER(r.status) IN ('pending', 'verified', 'under_review', 'dispatched'))
            )
          ORDER BY COALESCE(ia.assigned_at, r.created_at) DESC`
       : `SELECT r.*, ia.id AS assignment_id, ia.responder_user_id, ia.assignment_status,
@@ -1360,11 +1426,11 @@ async function loadResponderAssignmentsForUser(userId, isAdmin = false) {
          ) ia ON TRUE
          LEFT JOIN users u ON r.user_id = u.id
          LEFT JOIN user_profiles up ON r.user_id = up.user_id
-         WHERE r.status NOT IN ('false_alarm', 'dismissed')
+         WHERE LOWER(r.status) NOT IN ('false_alarm', 'dismissed', 'rejected')
            AND r.source_rescue_id IS NULL
            AND (
              COALESCE(ia.responder_user_id, r.assigned_to) = ?
-             OR (r.assigned_to IS NULL AND ia.id IS NULL AND r.status IN ('pending', 'verified'))
+             OR (r.assigned_to IS NULL AND ia.id IS NULL AND LOWER(r.status) IN ('pending', 'verified', 'under_review', 'dispatched'))
            )
          ORDER BY COALESCE(ia.assigned_at, r.created_at) DESC`,
     isAdmin ? [] : [userId]
@@ -1436,20 +1502,21 @@ async function loadResponderAssignmentsForUser(userId, isAdmin = false) {
           if (!rescuePhotosMap.has(a.rescue_id)) rescuePhotosMap.set(a.rescue_id, []);
           rescuePhotosMap.get(a.rescue_id).push(a.file_url);
 
-          const evType = a.evidence_type || (Number(a.uploader_role_id) === 2 ? 'responder_completion' : 'resident_report');
+          const evType = a.evidence_type || (Number(a.uploader_role_id) === 2 ? 'responder_completion' : 'resident_submission');
+          const isResidentSub = evType === 'resident_report' || evType === 'resident_submission';
           const evItem = {
             fileUrl: a.file_url,
             fileName: a.file_name || 'Photo Evidence',
             fileType: a.file_type || 'image/jpeg',
             evidenceType: evType,
             assignmentId: a.assignment_id || null,
-            uploadedByName: a.uploaded_by_name || (evType === 'resident_report' ? 'Resident' : 'Responder'),
+            uploadedByName: a.uploaded_by_name || (isResidentSub ? 'Resident' : 'Responder'),
             createdAt: a.created_at,
           };
           if (evType === 'responder_completion') {
             if (!rescueCompletionEvidenceMap.has(a.rescue_id)) rescueCompletionEvidenceMap.set(a.rescue_id, []);
             rescueCompletionEvidenceMap.get(a.rescue_id).push(evItem);
-          } else if (evType === 'resident_report') {
+          } else if (isResidentSub) {
             if (!rescueResidentEvidenceMap.has(a.rescue_id)) rescueResidentEvidenceMap.set(a.rescue_id, []);
             rescueResidentEvidenceMap.get(a.rescue_id).push(evItem);
           }
@@ -1506,19 +1573,20 @@ async function loadResponderAssignmentsForUser(userId, isAdmin = false) {
           reportPhotosMap.get(a.incident_id).push(a.file_url);
 
           const evType = a.evidence_type || (Number(a.uploader_role_id) === 2 ? 'responder_completion' : 'resident_report');
+          const isResidentSub = evType === 'resident_report' || evType === 'resident_submission';
           const evItem = {
             fileUrl: a.file_url,
             fileName: a.file_name || 'Photo Evidence',
             fileType: a.file_type || 'image/jpeg',
             evidenceType: evType,
             assignmentId: a.assignment_id || null,
-            uploadedByName: a.uploaded_by_name || (evType === 'resident_report' ? 'Resident' : 'Responder'),
+            uploadedByName: a.uploaded_by_name || (isResidentSub ? 'Resident' : 'Responder'),
             createdAt: a.created_at,
           };
           if (evType === 'responder_completion') {
             if (!reportCompletionEvidenceMap.has(a.incident_id)) reportCompletionEvidenceMap.set(a.incident_id, []);
             reportCompletionEvidenceMap.get(a.incident_id).push(evItem);
-          } else if (evType === 'resident_report') {
+          } else if (isResidentSub) {
             if (!reportResidentEvidenceMap.has(a.incident_id)) reportResidentEvidenceMap.set(a.incident_id, []);
             reportResidentEvidenceMap.get(a.incident_id).push(evItem);
           }
@@ -1613,7 +1681,7 @@ async function loadResponderAssignmentsForUser(userId, isAdmin = false) {
     }
   }
 
-  return [
+  const combined = [
     ...rescueRows.map((r) => ({
       id: r.reference_number || `RES-${r.id}`,
       dbId: r.id,
@@ -1709,6 +1777,19 @@ async function loadResponderAssignmentsForUser(userId, isAdmin = false) {
         : 'Proceed to assigned scene and report status to Barangay Bayanan EOC.'),
     })),
   ];
+
+  const recordTimestamp = (item) => {
+    const raw = item && item.submittedAt ? item.submittedAt : null;
+    const ms = raw ? new Date(raw).getTime() : 0;
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  return combined.sort((a, b) => {
+    const timeDiff = recordTimestamp(b) - recordTimestamp(a);
+    if (timeDiff !== 0) return timeDiff;
+    const idDiff = (Number(b.dbId) || 0) - (Number(a.dbId) || 0);
+    if (idDiff !== 0) return idDiff;
+    return String(a.assignmentType || '').localeCompare(String(b.assignmentType || ''));
+  });
 }
 
 router.get('/responder/assignments', requireRole('responder', 'admin'), async (req, res) => {
@@ -1819,8 +1900,6 @@ async function handleResponderAssignmentUpdate(req, res) {
 
   const conn = await pool.getConnection();
   try {
-    await conn.beginTransaction();
-
     let targetKind = null; // 'rescue' | 'incident'
     let rescueRow = null;
     let reportRow = null;
@@ -2008,8 +2087,21 @@ async function handleResponderAssignmentUpdate(req, res) {
           ? String(rescueRow.status || '') === 'Completed' || latestAssignmentStatus === 'Completed'
           : String(reportRow.status || '').toLowerCase() === 'resolved' || latestAssignmentStatus === 'Completed';
       if (alreadyCompleted) {
-        await conn.rollback();
-        return res.status(409).json({ error: 'This assignment has already been completed.' });
+        const refNum = targetKind === 'rescue'
+          ? (rescueRow.reference_number || `RES-${rescueRow.id}`)
+          : (reportRow.reference_number || `INC-${reportRow.id}`);
+        return res.json({
+          message: 'Assignment already completed.',
+          alreadyCompleted: true,
+          assignment: {
+            id: refNum,
+            dbId: targetKind === 'rescue' ? rescueRow.id : reportRow.id,
+            referenceNumber: refNum,
+            entityType: targetKind,
+            status: targetKind === 'rescue' ? 'Completed' : 'Resolved',
+            rawStatus: targetKind === 'rescue' ? rescueRow.status : reportRow.status,
+          },
+        });
       }
       if (targetKind !== 'rescue' && (!workNotes || !String(workNotes).trim())) {
         await conn.rollback();
@@ -2054,7 +2146,12 @@ async function handleResponderAssignmentUpdate(req, res) {
     const savedPhotos = [];
     try {
       for (let i = 0; i < Math.min(rawPhotoList.length, 5); i++) {
-        const parsed = parseAndSaveBase64Photo(rawPhotoList[i], subDir, `${prefix}-${i}`);
+        const parsed = await parseAndSaveBase64Photo(
+          rawPhotoList[i],
+          subDir,
+          `${prefix}-${i}`,
+          isCompleting ? 'responder_completion' : 'responder_progress'
+        );
         if (parsed) savedPhotos.push(parsed);
       }
     } catch (photoErr) {
@@ -2069,6 +2166,9 @@ async function handleResponderAssignmentUpdate(req, res) {
       });
     }
     const primaryPhotoUrl = savedPhotos[0] ? savedPhotos[0].publicUrl : null;
+
+    // Open PostgreSQL transaction only after photo validation & storage upload succeed
+    await conn.beginTransaction();
 
     if (targetKind === 'rescue') {
       let nextRescueStatus = 'On Scene';
@@ -2153,9 +2253,9 @@ async function handleResponderAssignmentUpdate(req, res) {
 
       for (const sp of savedPhotos) {
         await conn.query(
-          `INSERT INTO rescue_attachments (rescue_id, file_url, file_name, file_type, file_size, uploaded_by, evidence_type, assignment_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [rescueRow.id, sp.publicUrl, sp.fileName, sp.mimeType, sp.byteLength, req.user.id, resEvidenceType, resAssignId]
+          `INSERT INTO rescue_attachments (rescue_id, file_url, file_name, file_type, file_size, uploaded_by, evidence_type, assignment_id, file_data)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [rescueRow.id, sp.publicUrl, sp.fileName, sp.mimeType, sp.byteLength, req.user.id, resEvidenceType, resAssignId, sp.fileData || null]
         );
       }
 
@@ -2196,18 +2296,6 @@ async function handleResponderAssignmentUpdate(req, res) {
       };
 
       emitStatusUpdate(updatePayload);
-      try {
-        const { syncConversationsForRescueRequests } = require('../services/messageService');
-        const { emitConversationAccessUpdated } = require('../services/socketService');
-        await syncConversationsForRescueRequests();
-        emitConversationAccessUpdated({
-          rescueId: rescueRow.id,
-          residentUserId: rescueRow.user_id,
-          responderUserId: req.user.id,
-          status: nextRescueStatus === 'Completed' ? 'Closed' : 'Active',
-          reason: nextRescueStatus === 'Completed' ? 'Assignment Completed' : null,
-        });
-      } catch (_) {}
       if (nextRescueStatus === 'Completed' && oldStatus !== 'Completed') {
         emitIncidentResolved({
           id: rescueRow.id,
@@ -2218,6 +2306,21 @@ async function handleResponderAssignmentUpdate(req, res) {
           assignedTo: req.user.id,
         });
       }
+
+      setImmediate(() => {
+        try {
+          const { syncConversationsForRescueRequests } = require('../services/messageService');
+          const { emitConversationAccessUpdated } = require('../services/socketService');
+          syncConversationsForRescueRequests().catch(() => {});
+          emitConversationAccessUpdated({
+            rescueId: rescueRow.id,
+            residentUserId: rescueRow.user_id,
+            responderUserId: req.user.id,
+            status: nextRescueStatus === 'Completed' ? 'Closed' : 'Active',
+            reason: nextRescueStatus === 'Completed' ? 'Assignment Completed' : null,
+          });
+        } catch (_) {}
+      });
 
       return res.json({
         message: 'Rescue assignment status updated',
@@ -2339,9 +2442,9 @@ async function handleResponderAssignmentUpdate(req, res) {
 
     for (const sp of savedPhotos) {
       await conn.query(
-        `INSERT INTO incident_attachments (incident_id, file_url, file_name, file_type, file_size, uploaded_by, evidence_type, assignment_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [reportRow.id, sp.publicUrl, sp.fileName, sp.mimeType, sp.byteLength, req.user.id, incEvidenceType, incAssignId]
+        `INSERT INTO incident_attachments (incident_id, file_url, file_name, file_type, file_size, uploaded_by, evidence_type, assignment_id, file_data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [reportRow.id, sp.publicUrl, sp.fileName, sp.mimeType, sp.byteLength, req.user.id, incEvidenceType, incAssignId, sp.fileData || null]
       );
     }
 
@@ -2390,6 +2493,13 @@ async function handleResponderAssignmentUpdate(req, res) {
         status: 'resolved',
         residentId: reportRow.user_id,
         assignedTo: req.user.id,
+      });
+      dispatchIncidentResolvedCommunityBroadcast({
+        incidentId: reportRow.id,
+        referenceNumber: refNumber,
+        incidentCategory: reportRow.incident_type,
+        verifiedLocation: reportRow.address || reportRow.location,
+        actorUserId: req.user.id,
       });
     }
 
@@ -2816,7 +2926,7 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
       );
       if (action === 'verify' && req.user.role !== 'admin' && !isOnScene) {
         await conn.rollback();
-        return res.status(409).json({ error: 'Please arrive On Scene before verifying and publishing a public hazard awareness incident.' });
+        return res.status(409).json({ error: 'Please arrive On Scene before verifying this rescue request.' });
       }
 
       if (String(rescueRow.status || '') === 'Cancelled') {
@@ -2831,27 +2941,8 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
       const refCode = rescueRow.reference_number || `RES-${rescueRow.id}`;
       let nextRescueStatus = rescueRow.status;
       const nextIsPublic = false;
-      let linkedPublicReport = null;
 
       if (action === 'verify') {
-        const rawHazard = String((req.body && req.body.hazardType) || '').trim().toLowerCase();
-        const emLower = String(rescueRow.emergency_type || '').toLowerCase();
-        let resolvedHazard = '';
-        if (rawHazard === 'fire' || rawHazard === 'fire incident') resolvedHazard = 'Fire';
-        else if (rawHazard === 'flood' || rawHazard === 'flood incident') resolvedHazard = 'Flood';
-        else if (emLower.includes('fire')) resolvedHazard = 'Fire';
-        else if (emLower.includes('flood')) resolvedHazard = 'Flood';
-
-        if (!resolvedHazard) {
-          await conn.rollback();
-          return res.status(400).json({ error: 'Please select the verified hazard type (Fire or Flood).' });
-        }
-
-        const publicIncidentType = resolvedHazard === 'Fire' ? 'Fire Incident' : 'Flood Incident';
-        const safeAddress = rescueRow.address || 'Barangay Bayanan, Muntinlupa City';
-        const publicTitle = `${publicIncidentType} — ${safeAddress}`;
-        const publicDescription = `Verified ${resolvedHazard.toLowerCase()} hazard reported in ${safeAddress}. Emergency responders on scene.`;
-
         await conn.query(
           `UPDATE rescue_requests
            SET verified_by = ?,
@@ -2862,7 +2953,7 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
           [req.user.id, rescueRow.id]
         );
 
-        const verifyNote = reason || `${req.user.name || 'Responder'} verified the ${resolvedHazard.toLowerCase()} rescue situation on scene.`;
+        const verifyNote = reason || `${req.user.name || 'Responder'} verified the rescue situation on scene (kept private).`;
         await conn.query(
           `INSERT INTO rescue_updates (rescue_id, responder_user_id, status_update, work_notes, is_internal_only)
            VALUES (?, ?, 'On Scene', ?, FALSE)`,
@@ -2873,87 +2964,6 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
            VALUES (?, ?, ?, ?, ?)`,
           [rescueRow.id, rescueRow.status, rescueRow.status, req.user.id, verifyNote]
         );
-
-        const [existingLinked] = await conn.query(
-          `SELECT * FROM reports WHERE source_rescue_id = ? LIMIT 1 FOR UPDATE`,
-          [rescueRow.id]
-        );
-
-        if (existingLinked.length > 0) {
-          await conn.query(
-            `UPDATE reports
-             SET incident_type = ?,
-                 title = ?,
-                 description = ?,
-                 latitude = ?,
-                 longitude = ?,
-                 address = ?,
-                 status = CASE WHEN status = 'pending' THEN 'verified' ELSE status END,
-                 is_public = TRUE,
-                 verified_by = ?,
-                 verified_at = COALESCE(verified_at, CURRENT_TIMESTAMP),
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE id = ?`,
-            [
-              publicIncidentType,
-              publicTitle,
-              publicDescription,
-              rescueRow.latitude,
-              rescueRow.longitude,
-              safeAddress,
-              req.user.id,
-              existingLinked[0].id,
-            ]
-          );
-          const [refreshedLinked] = await conn.query(`SELECT * FROM reports WHERE id = ? LIMIT 1`, [existingLinked[0].id]);
-          linkedPublicReport = refreshedLinked[0];
-        } else {
-          const year = new Date().getFullYear();
-          const tempIncRef = `INC-TMP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-          const [incIns] = await conn.query(
-            `INSERT INTO reports (
-               reference_number, user_id, incident_type, title, description,
-               latitude, longitude, address, status, is_public, assigned_to,
-               verified_by, verified_at, source_rescue_id
-             )
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'verified', TRUE, NULL, ?, CURRENT_TIMESTAMP, ?)`,
-            [
-              tempIncRef,
-              rescueRow.user_id,
-              publicIncidentType,
-              publicTitle,
-              publicDescription,
-              rescueRow.latitude,
-              rescueRow.longitude,
-              safeAddress,
-              req.user.id,
-              rescueRow.id,
-            ]
-          );
-          const finalIncRef = `INC-${year}-${String(incIns.insertId).padStart(6, '0')}`;
-          await conn.query(`UPDATE reports SET reference_number = ? WHERE id = ?`, [finalIncRef, incIns.insertId]);
-
-          await conn.query(
-            `INSERT INTO incident_status_history (incident_id, old_status, new_status, changed_by, remarks)
-             VALUES (?, NULL, 'verified', ?, ?)`,
-            [incIns.insertId, req.user.id, `Linked public ${publicIncidentType} published from verified rescue ${refCode}`]
-          );
-
-          await conn.query(
-            `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, new_values, ip_address, user_agent)
-             VALUES (?, 'LINKED_PUBLIC_HAZARD_PUBLISHED', 'reports', ?, ?, ?, ?)`,
-            [
-              req.user.id,
-              incIns.insertId,
-              JSON.stringify({ source_rescue_id: rescueRow.id, incident_type: publicIncidentType, is_public: true }),
-              req.ip || null,
-              req.headers['user-agent'] || null,
-            ]
-          );
-
-          const [createdLinked] = await conn.query(`SELECT * FROM reports WHERE id = ? LIMIT 1`, [incIns.insertId]);
-          linkedPublicReport = createdLinked[0];
-        }
       } else {
         nextRescueStatus = 'Cancelled';
         await conn.query(
@@ -3048,20 +3058,11 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
         updatedBy: req.user.name || 'Responder',
       });
 
-      if (linkedPublicReport) {
-        emitPublicVerifiedReport(linkedPublicReport);
-      }
-
       return res.json({
         message: action === 'verify'
-          ? 'Rescue situation verified and linked public hazard incident published.'
+          ? 'Rescue situation verified and kept private.'
           : 'Rescue request rejected and kept private.',
-        linkedPublicIncident: linkedPublicReport ? {
-          id: linkedPublicReport.id,
-          referenceNumber: linkedPublicReport.reference_number,
-          incidentType: linkedPublicReport.incident_type,
-          isPublic: true,
-        } : null,
+        linkedPublicIncident: null,
         rescue: {
           id: rescueRow.id,
           referenceNumber: refCode,
@@ -3239,6 +3240,9 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
 
     if (action === 'verify') {
       emitPublicVerifiedReport(updatedReport);
+      setImmediate(() => {
+        dispatchVerifiedIncidentEmails(updatedReport).catch(() => {});
+      });
     } else {
       emitStatusUpdate({
         reportId: reportRow.id,
@@ -3391,9 +3395,9 @@ router.post('/responder/assignments/:id/outcome', requireRole('responder', 'admi
           return res.status(404).json({ error: 'Selected evacuation center does not exist.' });
         }
         const ec = ecRows[0];
-        if (ec.status === 'Full / Closed') {
+        if (!['Open for Accommodation', 'Open - Accommodating', 'OPEN-ACCOMMODATING'].includes(ec.status)) {
           await conn.rollback();
-          return res.status(400).json({ error: `${ec.name} is currently Full / Closed.` });
+          return res.status(400).json({ error: `${ec.name} is currently ${ec.status} and is not open for accommodation.` });
         }
         validatedTransports.push({
           destinationCategory: cat,
@@ -3700,9 +3704,9 @@ router.post('/responder/assignments/:id/transports', requireRole('responder', 'a
         return res.status(404).json({ error: 'Selected evacuation center does not exist.' });
       }
       const ec = ecRows[0];
-      if (ec.status === 'Full / Closed') {
+      if (!['Open for Accommodation', 'Open - Accommodating', 'OPEN-ACCOMMODATING'].includes(ec.status)) {
         await conn.rollback();
-        return res.status(400).json({ error: `${ec.name} is currently Full / Closed.` });
+        return res.status(400).json({ error: `${ec.name} is currently ${ec.status} and is not open for accommodation.` });
       }
       destData = {
         hospitalId: null,
@@ -4038,7 +4042,9 @@ router.get('/eoc-location', async (req, res) => {
 
 router.get('/responder/map-data', requireRole('responder', 'admin'), async (req, res) => {
   try {
-    const [evacRows] = await pool.query('SELECT * FROM evacuation_centers ORDER BY name ASC');
+    const [evacRows] = await pool.query(
+      'SELECT id, name, address, barangay, latitude, longitude, status, contact_person, contact_phone, contact_number FROM evacuation_centers ORDER BY name ASC'
+    );
     const [hospitalRows] = await pool.query('SELECT * FROM hospitals ORDER BY name ASC');
     const [profRows] = await pool.query(
       'SELECT current_latitude, current_longitude FROM responder_profiles WHERE user_id = ? LIMIT 1',
@@ -4105,6 +4111,12 @@ router.get('/responder/map-data', requireRole('responder', 'admin'), async (req,
     return res.status(503).json({ error: 'Unable to load responder map data' });
   }
 });
+
+// ============================================================================
+// GET /api/responders/live-locations — Authorized Responder & Admin Live GPS
+// ============================================================================
+const { getAdminLiveResponderLocations } = require('../controllers/adminController');
+router.get('/responders/live-locations', authenticate, requireRole('responder', 'admin'), getAdminLiveResponderLocations);
 
 // ============================================================================
 // POST /api/portal/responder/location — Authorized 10s Live Responder GPS Sync

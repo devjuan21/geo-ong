@@ -1,11 +1,20 @@
 const express = require('express');
 const { body } = require('express-validator');
-const { register, login, getSession, logout, changePassword, verifyRegistrationLocation } = require('../controllers/authController');
+const {
+  register,
+  login,
+  getSession,
+  logout,
+  changePassword,
+} = require('../controllers/authController');
+const {
+  requestPasswordResetOtp,
+  verifyPasswordResetOtp,
+  resetPasswordWithOtp,
+} = require('../controllers/passwordResetOtpController');
 const { authenticate } = require('../middleware/auth');
 
 const router = express.Router();
-
-router.post(['/verify-location', '/auth/verify-location'], verifyRegistrationLocation);
 
 router.post(
   ['/register', '/auth/register'],
@@ -58,6 +67,39 @@ router.post(
       .withMessage('New password and confirmation do not match'),
   ],
   changePassword
+);
+
+router.post(
+  ['/auth/forgot-password', '/forgot-password'],
+  [
+    body('email').isEmail().normalizeEmail().withMessage('Valid registered email address is required'),
+  ],
+  requestPasswordResetOtp
+);
+
+router.post(
+  ['/auth/verify-reset-otp', '/verify-reset-otp'],
+  [
+    body('email').isEmail().normalizeEmail().withMessage('Valid registered email address is required'),
+    body('otp').trim().matches(/^\d{6}$/).withMessage('Please enter a valid 6-digit verification code'),
+  ],
+  verifyPasswordResetOtp
+);
+
+router.post(
+  ['/auth/reset-password', '/reset-password'],
+  [
+    body('email').isEmail().normalizeEmail().withMessage('Valid registered email address is required'),
+    body('resetAuthorizationToken').trim().notEmpty().withMessage('Password reset authorization token is required'),
+    body('newPassword')
+      .isLength({ min: 8 })
+      .withMessage('Password must be at least 8 characters long'),
+    body('confirmPassword')
+      .optional()
+      .custom((value, { req }) => value === req.body.newPassword)
+      .withMessage('New password and confirmation do not match'),
+  ],
+  resetPasswordWithOtp
 );
 
 router.post(['/logout', '/auth/logout'], logout);

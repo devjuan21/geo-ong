@@ -13,6 +13,8 @@ const {
   createResidentAccount,
   updateAdminUserStatus,
   reviewResidentLocationVerification,
+  getUserIdentityDocuments,
+  getUserIdentityDocumentPhoto,
   getAdminAuditLogs,
   getAdminRespondersList,
   getAdminLiveResponderLocations,
@@ -25,6 +27,7 @@ const {
   createBroadcastCategory,
   getAdminAnalytics,
   getMonthlyIncidentsByCategory,
+  getAdminAnalyticsDrilldown,
   exportAdminAnalyticsCsv,
   getAdminSystemSettings,
   updateAdminSystemSetting,
@@ -38,6 +41,21 @@ const {
   previewAdminExport,
   generateAdminExport,
 } = require('../controllers/adminExportController');
+const {
+  getPasswordAssistanceTickets,
+  markTicketInReview,
+  approvePasswordAssistanceTicket,
+  rejectPasswordAssistanceTicket,
+} = require('../controllers/passwordAssistanceController');
+const {
+  getIncidentCategories,
+  createIncidentCategory,
+  updateIncidentCategory,
+  getRescueCategories,
+  createRescueCategory,
+  updateRescueCategory,
+  updateBroadcastCategory,
+} = require('../controllers/adminMaintenanceController');
 
 const router = express.Router();
 
@@ -122,6 +140,11 @@ router.post(
 );
 router.patch('/users/:id/status', updateAdminUserStatus);
 router.post('/users/:id/location-verification', reviewResidentLocationVerification);
+router.get('/users/:id/identity-documents', getUserIdentityDocuments);
+router.get('/users/:id/identity-documents/:type', getUserIdentityDocumentPhoto);
+
+// Historical Password Assistance Tickets (Read-only; replaced by self-service Email OTP)
+router.get('/password-assistance', getPasswordAssistanceTickets);
 
 // 5. Alerts & Notifications (Emergency Broadcasts & Categories)
 router.get('/broadcast-categories', getBroadcastCategories);
@@ -153,6 +176,7 @@ router.patch('/broadcasts/:id/cancel', cancelEmergencyBroadcast);
 // 6. Reports & Analytics
 router.get('/analytics', getAdminAnalytics);
 router.get('/analytics/monthly-categories', getMonthlyIncidentsByCategory);
+router.get('/analytics/drilldown', getAdminAnalyticsDrilldown);
 router.post('/analytics/export/preview', previewAdminExport);
 router.post('/analytics/export', generateAdminExport);
 router.get('/analytics/export', generateAdminExport);
@@ -169,5 +193,16 @@ router.get('/audit-logs', getAdminAuditLogs);
 router.get('/facilities', getAdminFacilities);
 router.post('/facilities', createAdminFacility);
 router.patch('/facilities/:id', updateAdminFacility);
+
+// 10. Centralized Category Maintenance (Incident, Rescue, Broadcast)
+router.get('/incident-categories', getIncidentCategories);
+router.post('/incident-categories', createIncidentCategory);
+router.patch('/incident-categories/:id', updateIncidentCategory);
+
+router.get('/rescue-categories', getRescueCategories);
+router.post('/rescue-categories', createRescueCategory);
+router.patch('/rescue-categories/:id', updateRescueCategory);
+
+router.patch('/broadcast-categories/:id', updateBroadcastCategory);
 
 module.exports = router;

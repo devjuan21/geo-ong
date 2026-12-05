@@ -1,8 +1,8 @@
 /**
  * GeoSafe - Evacuation Centers Page Logic
  * Features:
- * - Interactive Leaflet map with colored capacity markers
- * - Evacuation center list with real-time occupancy metrics
+ * - Interactive Leaflet map with evacuation center markers
+ * - Evacuation center list with operational status and coordinates
  * - Facilities checklist
  * - "View on Map" auto-panning and popup trigger
  * - Filter by status
@@ -102,7 +102,18 @@ async function loadEvacuationCenters() {
 function filterEvacuationCenters(status) {
   let filtered = allCenters;
   if (status !== 'All') {
-    filtered = allCenters.filter(c => c.status.toLowerCase().includes(status.toLowerCase()));
+    const target = String(status || '').trim().toLowerCase();
+    filtered = allCenters.filter(c => {
+      const val = String(c.status || '').trim().toLowerCase();
+      if (target === 'open for accommodation') {
+        return val === 'open for accommodation' || val === 'open - accommodating' || val === 'open-accommodating';
+      }
+      if (target === 'operational') return val === 'operational';
+      if (target === 'full') return val === 'full' || val === 'full / closed';
+      if (target === 'temporarily closed') return val === 'temporarily closed' || val === 'standby';
+      if (target === 'inactive') return val === 'inactive';
+      return val === target;
+    });
   }
   renderCenterCards(filtered);
 }
@@ -119,12 +130,23 @@ function renderMapMarkers(centers) {
   centers.forEach(c => {
     if (!c.coordinates) return;
 
+    const statusText = String(c.status || 'Operational');
+    const statusLow = statusText.toLowerCase();
+    const statusCls = (statusLow === 'open for accommodation' || statusLow === 'open - accommodating' || statusLow === 'open-accommodating')
+      ? 'text-emerald-700'
+      : statusLow === 'operational'
+        ? 'text-sky-700'
+        : statusLow === 'full'
+          ? 'text-amber-700'
+          : statusLow === 'temporarily closed'
+            ? 'text-rose-700'
+            : 'text-slate-600';
     const popupHtml = `
       <div class="p-1 font-sans text-xs">
         <h4 class="font-bold text-slate-900">${c.name}</h4>
         <p class="text-slate-600 mt-0.5">${c.address}</p>
         <div class="mt-1.5 flex items-center justify-between">
-          <span class="font-bold ${c.status === 'Open - Accommodating' ? 'text-emerald-700' : 'text-amber-700'}">${c.status}</span>
+          <span class="font-bold ${statusCls}">${statusText}</span>
         </div>
       </div>
     `;

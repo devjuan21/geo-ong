@@ -4,7 +4,10 @@ const { validationResult } = require('express-validator');
 const pool = require('../models/db');
 const { ROLE_IDS } = require('../config/roles');
 const { emitNewReport, emitPublicVerifiedReport, emitReportVerificationResult, emitStatusUpdate, emitIncidentResolved } = require('../services/socketService');
+const { dispatchIncidentResolvedCommunityBroadcast } = require('../services/incidentResolutionService');
 const { isPointInsideBayanan } = require('../utils/bayananBoundary');
+const { saveEvidencePhoto } = require('../services/privateStorageService');
+const { dispatchVerifiedIncidentEmails } = require('../services/notificationEmailService');
 
 // Canonical incident storage: `reports` is the ONLY incident table written by the application.
 // Allowed values mirror the reports.status ENUM exactly.
@@ -58,7 +61,28 @@ async function createReport(req, res) {
     return res.status(400).json({ error: errorMsg, errors: errors.array() });
   }
 
-  const incident_type = (req.body.incident_type || req.body.incidentType || 'General Incident').trim();
+  let incident_type = (req.body.incident_type || req.body.incidentType || '').trim();
+  if (!incident_type) {
+    return res.status(400).json({ error: 'Incident category is required.' });
+  }
+  let categoryId = null;
+  try {
+    const [catRows] = await pool.query(
+      `SELECT id, name, is_active
+       FROM incident_categories
+       WHERE LOWER(name) = LOWER(?)
+       ORDER BY is_active DESC, id ASC
+       LIMIT 1`,
+      [incident_type]
+    );
+    if (!catRows.length || !catRows[0].is_active) {
+      return res.status(400).json({ error: 'Selected incident category is invalid or currently inactive.' });
+    }
+    categoryId = catRows[0].id;
+    incident_type = catRows[0].name;
+  } catch (catErr) {
+    return dbUnavailable(res, catErr, 'validateIncidentCategory');
+  }
   const title = (req.body.title || `${incident_type} Incident`).trim().substring(0, 180);
   const description = (req.body.description || '').trim();
   const address = (req.body.address || req.body.location || 'Barangay Bayanan, Muntinlupa City').trim().substring(0, 255);
@@ -132,9 +156,9 @@ async function createReport(req, res) {
     }
 
     const [result] = await conn.query(
-      `INSERT INTO reports (user_id, incident_type, title, description, latitude, longitude, address, status, is_public)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-      [req.user.id, incident_type, title, description, latitude, longitude, address, is_public]
+      `INSERT INTO reports (user_id, category_id, incident_type, title, description, latitude, longitude, address, status, is_public)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      [req.user.id, categoryId, incident_type, title, description, latitude, longitude, address, is_public]
     );
 
     // Ticket / reference number derived from the canonical primary key
@@ -157,17 +181,24 @@ async function createReport(req, res) {
       for (let idx = 0; idx < parsedPhotos.length; idx++) {
         const { mimeType, ext, buffer } = parsedPhotos[idx];
         const fileName = `inc-${result.insertId}-${idx + 1}-${Date.now()}.${ext}`;
-        const filePath = path.join(uploadDir, fileName);
-        fs.writeFileSync(filePath, buffer);
-        writtenFilePaths.push(filePath);
+        const saved = await saveEvidencePhoto({
+          category: 'incidents',
+          evidenceType: 'resident_report',
+          fileName,
+          buffer,
+          mimeType,
+        });
+        const localSavedPath = path.join(uploadDir, fileName);
+        if (fs.existsSync(localSavedPath)) writtenFilePaths.push(localSavedPath);
 
-        const fileUrl = `/assets/uploads/incidents/${fileName}`;
+        const fileUrl = saved.publicUrl;
         const fileSize = buffer.length;
+        const fileData = saved.storageMode === 'supabase' ? null : buffer;
 
         await conn.query(
-          `INSERT INTO incident_attachments (incident_id, file_url, file_name, file_type, file_size, uploaded_by, evidence_type)
-           VALUES (?, ?, ?, ?, ?, ?, 'resident_report')`,
-          [result.insertId, fileUrl, fileName, mimeType, fileSize, req.user.id]
+          `INSERT INTO incident_attachments (incident_id, file_url, file_name, file_type, file_size, uploaded_by, evidence_type, file_data)
+           VALUES (?, ?, ?, ?, ?, ?, 'resident_report', ?)`,
+          [result.insertId, fileUrl, fileName, mimeType, fileSize, req.user.id, fileData]
         );
       }
     }
@@ -431,6 +462,14 @@ async function updateReportStatus(req, res) {
           assignedTo: rows[0].assigned_to || null,
           reason: trimmedReason,
         });
+        dispatchIncidentResolvedCommunityBroadcast({
+          incidentId: reportId,
+          referenceNumber: updated.reference_number || `INC-${reportId}`,
+          incidentCategory: rows[0].incident_type,
+          verifiedLocation: rows[0].address || rows[0].location,
+          resolvedAt: rows[0].resolved_at,
+          actorUserId: req.user.id,
+        });
       } else if (status === 'verified' || status === 'false_alarm') {
         emitReportVerificationResult({
           id: reportId,
@@ -445,6 +484,9 @@ async function updateReportStatus(req, res) {
       }
       if (status === 'verified' && current.status !== 'verified') {
         emitPublicVerifiedReport(updated);
+        setImmediate(() => {
+          dispatchVerifiedIncidentEmails(updated).catch(() => {});
+        });
       }
     }
     return res.json({ message: updates.length ? 'Report updated' : 'No changes', report: updated });

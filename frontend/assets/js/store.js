@@ -16,7 +16,7 @@ class GeoSafeStore {
     this.config = window.GEOSAFE_CONFIG || {
       USE_MOCK_DATA: false,
       API_BASE_URL: '/api',
-      TIMEOUT_MS: 10000
+      TIMEOUT_MS: 25000
     };
     this.csrfToken = null;
     this.sessionPromise = null;
@@ -135,24 +135,61 @@ class GeoSafeStore {
     }
 
     const url = `${this.config.API_BASE_URL}${endpoint}`;
+    const { signal: externalSignal, timeoutMs: customTimeoutMs, ...fetchOptions } = options || {};
+    if (externalSignal && externalSignal.aborted) {
+      const abortErr = new Error('Request cancelled.');
+      abortErr.name = 'AbortError';
+      abortErr.isAborted = true;
+      throw abortErr;
+    }
+
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.config.TIMEOUT_MS || 10000);
+    const isLargePayload = typeof fetchOptions.body === 'string' && fetchOptions.body.length > 32768;
+    const effectiveTimeoutMs = Number.isFinite(Number(customTimeoutMs))
+      ? Number(customTimeoutMs)
+      : (isLargePayload ? Math.max(45000, this.config.TIMEOUT_MS || 25000) : (this.config.TIMEOUT_MS || 25000));
+
+    let timedOut = false;
+    let callerAborted = false;
+    const onExternalAbort = () => {
+      callerAborted = true;
+      try {
+        controller.abort(externalSignal.reason || new DOMException('Request cancelled', 'AbortError'));
+      } catch (_) {
+        controller.abort();
+      }
+    };
+    if (externalSignal && typeof externalSignal.addEventListener === 'function') {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      try {
+        controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+      } catch (_) {
+        controller.abort();
+      }
+    }, effectiveTimeoutMs);
     const csrf = this.getCsrfToken();
 
     try {
       const response = await fetch(url, {
-        ...options,
+        ...fetchOptions,
         credentials: 'include',
         cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
           ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
-          ...(options.headers || {})
+          ...(fetchOptions.headers || {})
         },
         signal: controller.signal
       });
       clearTimeout(timeoutId);
+      if (externalSignal && typeof externalSignal.removeEventListener === 'function') {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({ error: 'Server request failed.' }));
@@ -179,6 +216,22 @@ class GeoSafeStore {
       return await response.json();
     } catch (err) {
       clearTimeout(timeoutId);
+      if (externalSignal && typeof externalSignal.removeEventListener === 'function') {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+      if (timedOut) {
+        const timeoutErr = new Error('Request timed out while waiting for the server. Please try again.');
+        timeoutErr.name = 'TimeoutError';
+        timeoutErr.status = 408;
+        timeoutErr.isTimeout = true;
+        throw timeoutErr;
+      }
+      if (callerAborted || (err && (err.isAborted || err.name === 'AbortError' || (typeof err.message === 'string' && err.message.toLowerCase().includes('signal is aborted'))))) {
+        const abortErr = new Error('Request cancelled.');
+        abortErr.name = 'AbortError';
+        abortErr.isAborted = true;
+        throw abortErr;
+      }
       throw err;
     }
   }
@@ -620,9 +673,14 @@ class GeoSafeStore {
       'messages:access-updated',
       'conversation:archive-updated',
       'admin:conversation-activity',
+      'password-assistance-submitted',
+      'password-assistance-updated',
       'messages:incoming-notification',
       'responder:location-updated',
-      'responder:location-offline'
+      'responder:location-offline',
+      'incident_categories_updated',
+      'rescue_categories_updated',
+      'maintenance:categories-updated'
     ]);
     const currentUser = (typeof this.getUser === 'function' ? this.getUser() : null) || (this.state && this.state.currentUser) || null;
     const roleLower = String((currentUser && (currentUser.role || currentUser.role_name)) || '').toLowerCase();
@@ -659,6 +717,9 @@ class GeoSafeStore {
           return false;
         }
         return isResponderUser || isAdminUser;
+      }
+      if (eventName === 'incident-resolved-notification') {
+        return isResidentUser;
       }
       if (eventName === 'report-verification-result') {
         if (payload.residentId && currentUser && Number(payload.residentId) !== Number(currentUser.id) && !isAdminUser) {
@@ -701,6 +762,9 @@ class GeoSafeStore {
       } else if (eventName === 'rescue-status-updated' || eventName === 'status-update') {
         toastType = 'success';
         toastMsg = payload.message || `Status updated${recordId ? ` for ${recordId}` : ''}${statusText ? `: ${statusText}` : ''}.`;
+      } else if (eventName === 'incident-resolved-notification') {
+        toastType = 'info';
+        toastMsg = payload.message || 'An incident in Barangay Bayanan has been marked as resolved.';
       } else if (eventName === 'administrator-announcement') {
         toastType = 'info';
         toastMsg = `EOC Announcement: ${payload.title || payload.message || 'New operational notice'}`;
@@ -812,6 +876,7 @@ class GeoSafeStore {
         'new-report',
         'public-report-verified',
         'incident-resolved',
+        'incident-resolved-notification',
         'report-verification-result',
         'admin-sync',
         'new-rescue-request',
@@ -828,7 +893,12 @@ class GeoSafeStore {
         'admin:conversation-activity',
         'messages:incoming-notification',
         'responder:location-updated',
-        'responder:location-offline'
+        'responder:location-offline',
+        'password-assistance-submitted',
+        'password-assistance-updated',
+        'incident_categories_updated',
+        'rescue_categories_updated',
+        'maintenance:categories-updated'
       ];
 
       if (!socket._geosafeRealtimeBound) {
@@ -1039,31 +1109,6 @@ class GeoSafeStore {
     return check.user;
   }
 
-  async verifyRegistrationLocation(payload = {}) {
-    if (!this.isOnline()) {
-      throw new Error('Network offline. Location verification requires an active internet connection.');
-    }
-
-    const apiBase = (this.config && this.config.API_BASE_URL) ? this.config.API_BASE_URL : '/api';
-    const endpoint = apiBase.endsWith('/api') ? `${apiBase}/auth/verify-location` : '/api/auth/verify-location';
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || `Location verification failed (HTTP ${response.status}).`);
-    }
-    return data;
-  }
-
   async registerResident(payload = {}) {
     if (!this.isOnline()) {
       throw new Error('Network offline. Resident registration requires an active internet connection.');
@@ -1076,6 +1121,8 @@ class GeoSafeStore {
     const password = payload.password || '';
     const phone = (payload.phone || '').trim();
     const street = (payload.street || '').trim();
+    const idPhotoDataUrl = (payload.idPhotoDataUrl || '').trim();
+    const selfiePhotoDataUrl = (payload.selfiePhotoDataUrl || '').trim();
 
     if (!fullName || fullName.length < 2) {
       throw new Error('Please enter your full name (at least 2 characters).');
@@ -1085,6 +1132,9 @@ class GeoSafeStore {
     }
     if (!password || password.length < 8) {
       throw new Error('Password must be at least 8 characters long.');
+    }
+    if (!idPhotoDataUrl || !selfiePhotoDataUrl) {
+      throw new Error('Both a Barangay Address ID photo and a selfie holding the same ID are required.');
     }
 
     const apiBase = (this.config && this.config.API_BASE_URL) ? this.config.API_BASE_URL : '/api';
@@ -1105,8 +1155,8 @@ class GeoSafeStore {
         password,
         phone_number: phone,
         street_address: street,
-        locationVerificationToken: payload.locationVerificationToken || null,
-        locationStatus: payload.locationStatus || null
+        idPhotoDataUrl,
+        selfiePhotoDataUrl
       })
     });
 
@@ -1480,6 +1530,7 @@ class GeoSafeStore {
 
     return this.request(`/responder/assignments/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
+      timeoutMs: photo ? 60000 : 25000,
       body: JSON.stringify(payload)
     }, () => {
       const nowIso = new Date().toISOString();

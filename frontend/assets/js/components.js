@@ -270,6 +270,9 @@ const GeoSafeUI = {
                 <span>Online</span>
               </div>
 
+              <!-- Theme Toggle (Light / Dark) -->
+              ${window.GeoSafeTheme ? window.GeoSafeTheme.renderToggleButton({ showLabel: false }) : ''}
+
               <!-- Notification Bell with Unread Indicator -->
               <button onclick="GeoSafeUI.openNotificationsModal()" id="header-notif-btn" class="relative p-1.5 rounded-[6px] text-[#172033] hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors focus:outline-none" title="Notifications">
                 ${this.getIcon('bell', 'w-4 h-4 sm:w-5 sm:h-5')}

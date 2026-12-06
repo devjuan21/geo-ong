@@ -345,3 +345,338 @@ td,
     pointer-events: none;
   }
 }
+
+/* ==========================================================================
+   GeoSafe Material Design 3 & UI/UX Pro Max — Dark Mode Design System
+   Tonal surface hierarchy (#0B1220 -> #111A2E -> #162138 -> #1D2A45 -> #243454)
+   ========================================================================== */
+:root {
+  --md-sys-color-surface: #F8FAFC;
+  --md-sys-color-surface-container-low: #F1F5F9;
+  --md-sys-color-surface-container: #FFFFFF;
+  --md-sys-color-surface-container-high: #F8FAFC;
+  --md-sys-color-surface-container-highest: #E2E8F0;
+  --md-sys-color-on-surface: #0F172A;
+  --md-sys-color-on-surface-variant: #475569;
+  --md-sys-color-outline: #CBD5E1;
+  --md-sys-color-outline-variant: #E2E8F0;
+  --md-sys-color-primary: #164579;
+  --md-sys-color-accent: #F5B900;
+}
+
+html.dark {
+  color-scheme: dark;
+  --md-sys-color-surface: #0B1220;
+  --md-sys-color-surface-container-low: #111A2E;
+  --md-sys-color-surface-container: #162138;
+  --md-sys-color-surface-container-high: #1D2A45;
+  --md-sys-color-surface-container-highest: #243454;
+  --md-sys-color-on-surface: #F1F5F9;
+  --md-sys-color-on-surface-variant: #94A3B8;
+  --md-sys-color-outline: #334155;
+  --md-sys-color-outline-variant: #1E293B;
+  --md-sys-color-primary: #60A5FA;
+  --md-sys-color-accent: #F5B900;
+}
+
+html.dark body,
+html.dark body.resident-layout,
+html.dark body.gs-resp-shell {
+  background-color: var(--md-sys-color-surface) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+/* Accessible keyboard focus in Dark Mode */
+html.dark button:focus-visible,
+html.dark a:focus-visible,
+html.dark input:focus-visible,
+html.dark select:focus-visible,
+html.dark textarea:focus-visible {
+  outline: 2px solid var(--md-sys-color-accent);
+  outline-offset: 2px;
+}
+
+/* Autofill override in Dark Mode */
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus,
+html.dark input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--md-sys-color-surface-container-high) inset !important;
+  -webkit-text-fill-color: var(--md-sys-color-on-surface) !important;
+}
+
+/* Custom Scrollbar in Dark Mode */
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #334155;
+}
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
+}
+
+/* Core Surface Mappings (static + dynamically rendered templates) */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .gs-panel,
+html.dark .gs-stat-card {
+  background-color: var(--md-sys-color-surface-container) !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-\[\#F7F7F7\],
+html.dark .bg-\[\#FBFBFA\],
+html.dark .gs-panel-muted,
+html.dark .gs-typing-indicator {
+  background-color: var(--md-sys-color-surface-container-low) !important;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-\[\#F1F5F9\],
+html.dark .bg-\[\#EEEEEE\] {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+}
+
+html.dark .bg-slate-200 {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+
+/* Interactive Hover Surfaces */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-\[\#F1F5F9\]:hover,
+html.dark .hover\:bg-\[\#F8FAFC\]:hover {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+}
+html.dark .hover\:bg-slate-200:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300,
+html.dark .border-\[\#EEEEEE\],
+html.dark .border-\[\#CBD5E1\],
+html.dark .border-\[\#E2E8F0\],
+html.dark .border-\[\#F1F5F9\],
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-\[\#EEEEEE\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--md-sys-color-outline) !important;
+}
+
+/* Text Hierarchy */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-\[\#0F172A\],
+html.dark .text-\[\#202020\],
+html.dark .text-\[\#172033\],
+html.dark .text-\[\#1E293B\],
+html.dark .text-\[\#101D35\],
+html.dark .text-\[\#0B203B\],
+html.dark .gs-stat-value,
+html.dark .gs-section-title {
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-\[\#334155\],
+html.dark .text-\[\#404040\],
+html.dark .text-\[\#475569\],
+html.dark .text-\[\#555555\] {
+  color: #CBD5E1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-\[\#64748B\],
+html.dark .text-\[\#777777\],
+html.dark .gs-stat-label {
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+
+/* Keep dark-ink text on bright yellow/amber primary badges & buttons */
+html.dark .bg-\[\#F5B900\],
+html.dark .bg-\[\#F5B900\] *,
+html.dark .bg-amber-500,
+html.dark .bg-amber-500 *,
+html.dark .gs-btn-amber,
+html.dark .gs-btn-amber * {
+  color: #0F172A !important;
+}
+
+/* Primary Navy Links & Brand Accents on Dark Surfaces */
+html.dark .text-\[\#164579\],
+html.dark .text-\[\#0A58CA\] {
+  color: #60A5FA !important;
+}
+
+/* Form Controls (Inputs, Selects, Textareas) */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark select,
+html.dark textarea {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border-color: var(--md-sys-color-outline) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* Secondary & Subtle Buttons */
+html.dark .gs-btn-secondary {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+html.dark .gs-btn-secondary:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+html.dark .gs-btn-primary {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+html.dark .gs-btn-primary:hover {
+  background-color: #1D4ED8 !important;
+}
+
+/* Semantic Status Containers (Success, Warning, Danger, Info) */
+html.dark .bg-emerald-50,
+html.dark .bg-\[\#F0FDF4\],
+html.dark .bg-teal-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+html.dark .border-emerald-200,
+html.dark .border-emerald-300,
+html.dark .border-teal-200,
+html.dark .border-teal-200\/80 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-\[\#278653\],
+html.dark .text-\[\#0D9488\] {
+  color: #34D399 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-100,
+html.dark .bg-\[\#FFFDF0\],
+html.dark .bg-\[\#FFF9E8\],
+html.dark .bg-\[\#FFF8E1\],
+html.dark .bg-\[\#FFF3D0\] {
+  background-color: rgba(245, 185, 0, 0.14) !important;
+}
+html.dark .border-amber-200,
+html.dark .border-\[\#FFE872\],
+html.dark .border-\[\#FFD54F\] {
+  border-color: rgba(251, 191, 36, 0.38) !important;
+}
+html.dark .text-amber-800,
+html.dark .text-amber-700,
+html.dark .text-\[\#8A6800\] {
+  color: #FBBF24 !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-\[\#FFF1F1\],
+html.dark .bg-\[\#FFE0E0\] {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+}
+html.dark .border-red-200,
+html.dark .border-\[\#FFC2C2\] {
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+html.dark .text-red-700,
+html.dark .text-red-800,
+html.dark .text-\[\#D93636\],
+html.dark .text-\[\#9f1239\] {
+  color: #F87171 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-100,
+html.dark .bg-sky-50 {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+}
+html.dark .border-blue-200,
+html.dark .border-sky-200 {
+  border-color: rgba(96, 165, 250, 0.35) !important;
+}
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-sky-800 {
+  color: #60A5FA !important;
+}
+
+/* Mobile Fullscreen Messaging Panels */
+@media (max-width: 1023.98px) {
+  html.dark body.gs-chat-fullscreen #messages-thread-panel,
+  html.dark body.gs-admin-messages-mobile #section-messages {
+    background-color: var(--md-sys-color-surface) !important;
+  }
+}
+
+/* Badge border alignment on dark bottom nav */
+html.dark #geosafe-bottom-nav .gs-msg-badge,
+html.dark #header-notif-badge {
+  border-color: var(--md-sys-color-surface-container) !important;
+}
+
+/* Leaflet Maps — Dark Mode Tile Filter & Readable Controls/Popups */
+html.dark .leaflet-container {
+  background-color: #0F172A !important;
+}
+html.dark .leaflet-tile-pane {
+  filter: brightness(0.76) invert(1) contrast(1.06) hue-rotate(195deg) saturate(0.45);
+}
+html.dark .leaflet-control-zoom a,
+html.dark .leaflet-bar a {
+  background-color: var(--md-sys-color-surface-container) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border-color: var(--md-sys-color-outline) !important;
+}
+html.dark .leaflet-control-zoom a:hover,
+html.dark .leaflet-bar a:hover {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+}
+html.dark .leaflet-control-attribution {
+  color: #94A3B8 !important;
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(51, 65, 85, 0.8) !important;
+}
+html.dark .leaflet-control-attribution a {
+  color: #CBD5E1 !important;
+}
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: var(--md-sys-color-surface-container) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border: 1px solid var(--md-sys-color-outline);
+}
+html.dark .leaflet-popup-close-button {
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+html.dark .leaflet-tooltip {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border-color: var(--md-sys-color-outline) !important;
+}
+
+/* SVG Analytics Charts & Theme Toggle Button */
+html.dark svg text[fill="#64748b"] {
+  fill: #94A3B8;
+}
+html.dark svg line[stroke="#cbd5e1"] {
+  stroke: #334155;
+}
+html.dark .gs-theme-toggle {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+html.dark .gs-theme-toggle:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}

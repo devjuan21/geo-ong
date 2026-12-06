@@ -279,6 +279,7 @@
       z-index: 30;
     }
   </style>
+  <script src="./assets/js/theme.js?v=20261207a"></script>
 </head>
 
 <body
@@ -532,6 +533,20 @@
 
           <span id="topbar-live-clock"
             class="text-xs font-mono font-semibold text-[#555555] hidden sm:block">--:--:--</span>
+          <button type="button" data-geosafe-theme-toggle
+            onclick="window.GeoSafeTheme && window.GeoSafeTheme.toggle()"
+            aria-label="Toggle Light or Dark Mode"
+            aria-pressed="false"
+            title="Toggle Light / Dark Mode"
+            class="gs-theme-toggle inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors flex-shrink-0">
+            <span data-theme-icon class="inline-flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+              </svg>
+            </span>
+            <span data-theme-label class="hidden sm:inline">Light</span>
+          </button>
           <div class="h-6 w-[1px] bg-[#EEEEEE] hidden sm:block"></div>
 
           <!-- Interactive Admin Profile Section & Dropdown -->

@@ -680,3 +680,113 @@ html.dark .gs-theme-toggle {
 html.dark .gs-theme-toggle:hover {
   background-color: var(--md-sys-color-surface-container-highest) !important;
 }
+
+/* ==========================================================================
+   Smooth Light/Dark Mode Transitions (250-350ms, scoped to theme properties)
+   Activated only during active theme switch to avoid FOUC on initial load.
+   ========================================================================== */
+html.gs-theme-transitioning,
+html.gs-theme-transitioning body,
+html.gs-theme-transitioning header,
+html.gs-theme-transitioning nav,
+html.gs-theme-transitioning aside,
+html.gs-theme-transitioning main,
+html.gs-theme-transitioning section,
+html.gs-theme-transitioning footer,
+html.gs-theme-transitioning div,
+html.gs-theme-transitioning p,
+html.gs-theme-transitioning span,
+html.gs-theme-transitioning h1,
+html.gs-theme-transitioning h2,
+html.gs-theme-transitioning h3,
+html.gs-theme-transitioning h4,
+html.gs-theme-transitioning h5,
+html.gs-theme-transitioning h6,
+html.gs-theme-transitioning label,
+html.gs-theme-transitioning a,
+html.gs-theme-transitioning button,
+html.gs-theme-transitioning input,
+html.gs-theme-transitioning select,
+html.gs-theme-transitioning textarea,
+html.gs-theme-transitioning table,
+html.gs-theme-transitioning thead,
+html.gs-theme-transitioning tbody,
+html.gs-theme-transitioning tr,
+html.gs-theme-transitioning th,
+html.gs-theme-transitioning td,
+html.gs-theme-transitioning ul,
+html.gs-theme-transitioning li,
+html.gs-theme-transitioning .leaflet-container,
+html.gs-theme-transitioning .leaflet-control-zoom a,
+html.gs-theme-transitioning .leaflet-control-attribution,
+html.gs-theme-transitioning .leaflet-popup-content-wrapper,
+html.gs-theme-transitioning .leaflet-popup-tip,
+html.gs-theme-transitioning .leaflet-tooltip {
+  transition:
+    background-color 300ms ease,
+    color 300ms ease,
+    border-color 300ms ease,
+    box-shadow 300ms ease !important;
+}
+
+html.gs-theme-transitioning svg text,
+html.gs-theme-transitioning svg line {
+  transition: fill 300ms ease, stroke 300ms ease;
+}
+
+html.gs-theme-transitioning .leaflet-tile-pane {
+  transition: filter 300ms ease;
+}
+
+/* Theme Toggle Dual-Icon Rotation & Fade (zero layout shift) */
+.gs-theme-icon-stack {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.gs-theme-icon-sun,
+.gs-theme-icon-moon {
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 1rem;
+  transition:
+    opacity 280ms ease,
+    transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: opacity, transform;
+}
+
+/* Light Mode: show Moon (click to switch to Dark) */
+.gs-theme-icon-moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+.gs-theme-icon-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.75);
+}
+
+/* Dark Mode: show Sun (click to switch to Light) */
+html.dark .gs-theme-icon-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.75);
+}
+html.dark .gs-theme-icon-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.gs-theme-transitioning,
+  html.gs-theme-transitioning *,
+  .gs-theme-icon-sun,
+  .gs-theme-icon-moon {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

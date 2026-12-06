@@ -276,14 +276,13 @@
           <p id="dtl-instructions" class="text-[11px] text-amber-800 leading-relaxed">Directive instructions...</p>
         </div>
 
-        <!-- Responder Incident Verification Panel (shown for incident reports after claiming) -->
+        <!-- Responder Incident Verification Panel (shown for incident reports and qualifying Fire/Flood rescue requests) -->
         <div id="dtl-incident-verify-section"
           class="hidden rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
             <div>
-              <h4 class="text-xs font-bold text-[#202020] uppercase tracking-wider">Incident Verification</h4>
-              <p class="text-[11px] text-[#64748b]">Verify on-scene findings to publish to Residents, or reject if false
-                alarm.</p>
+              <h4 id="dtl-verify-heading" class="text-xs font-bold text-[#202020] uppercase tracking-wider">Incident Verification</h4>
+              <p id="dtl-verify-subheading" class="text-[11px] text-[#64748b]">Verify on-scene findings to publish to Residents, or reject if false alarm.</p>
             </div>
             <span id="dtl-verify-status-badge"
               class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
@@ -291,7 +290,20 @@
             </span>
           </div>
 
+          <!-- Summary for Fire/Flood Public Awareness Verification -->
+          <div id="dtl-verify-summary" class="hidden rounded-md bg-slate-50 border border-slate-200 p-2.5 space-y-1.5 text-[11px]">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div><span class="font-semibold text-[#64748b]">Incident Type:</span> <strong id="dtl-verify-summary-type" class="text-[#202020]">-</strong></div>
+              <div><span class="font-semibold text-[#64748b]">Available Evidence:</span> <strong id="dtl-verify-summary-evidence" class="text-[#202020]">0 files</strong></div>
+            </div>
+            <div><span class="font-semibold text-[#64748b]">Reported Location:</span> <span id="dtl-verify-summary-location" class="text-[#202020] font-medium">-</span></div>
+            <div><span class="font-semibold text-[#64748b]">Description:</span> <span id="dtl-verify-summary-desc" class="text-[#555555]">-</span></div>
+          </div>
+
           <div id="dtl-verify-pending-box" class="space-y-2.5">
+            <div id="dtl-verify-onscene-hint" class="hidden rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-medium text-amber-800">
+              Arrive On Scene before verifying this incident for public awareness.
+            </div>
             <div id="dtl-verify-hazard-wrap" class="hidden space-y-1">
               <label for="dtl-verify-hazard-type" class="block text-[11px] font-bold text-[#202020]">
                 Verified Public Hazard Type <span class="text-[#D93636]">*</span>
@@ -306,13 +318,13 @@
             <textarea id="dtl-verify-reason" rows="2"
               placeholder="Optional verification notes, or required reason if rejecting as false alarm..."
               class="w-full px-3 py-2 rounded-md border border-slate-200 text-xs text-[#202020] focus:outline-none focus:ring-2 focus:ring-[#F5B900]"></textarea>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <button type="button" id="btn-verify-incident" onclick="submitIncidentVerification('verify')"
-                class="flex-1 py-2 px-3 rounded-lg bg-[#278653] hover:bg-[#1f6e43] text-white font-bold text-xs shadow-subtle transition-all">
+                class="flex-1 py-2.5 px-3 rounded-lg bg-[#278653] hover:bg-[#1f6e43] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-subtle transition-all">
                 Verify Situation
               </button>
               <button type="button" id="btn-reject-incident" onclick="submitIncidentVerification('reject')"
-                class="flex-1 py-2 px-3 rounded-lg bg-[#FFF1F1] hover:bg-[#FFE4E4] text-[#D93636] border border-[#FFC2C2] font-bold text-xs transition-all">
+                class="flex-1 py-2.5 px-3 rounded-lg bg-[#FFF1F1] hover:bg-[#FFE4E4] disabled:opacity-50 disabled:cursor-not-allowed text-[#D93636] border border-[#FFC2C2] font-bold text-xs transition-all">
                 Reject / False Alarm
               </button>
             </div>
@@ -636,6 +648,33 @@
     </div>
   </div>
 
+  <!-- RESCUE PUBLIC AWARENESS VERIFICATION CONFIRMATION MODAL -->
+  <div id="rescue-verify-confirm-modal"
+    class="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm hidden">
+    <div class="bg-white rounded-lg max-w-md w-full p-4 sm:p-5 shadow-modal border border-slate-200 space-y-3.5">
+      <div class="space-y-1.5">
+        <h3 class="font-bold text-sm text-[#202020]">Verify Incident for Public Awareness</h3>
+        <p id="rescue-verify-confirm-message" class="text-xs text-[#555555] leading-relaxed">
+          Confirm that you have reviewed the reported incident details and available evidence before publishing this incident to the Resident community map.
+        </p>
+      </div>
+      <label class="flex items-start gap-2.5 p-2.5 rounded-md bg-slate-50 border border-slate-200 cursor-pointer text-xs text-[#202020]">
+        <input type="checkbox" id="rescue-verify-confirm-chk" class="mt-0.5 rounded border-slate-300 text-[#278653] focus:ring-[#278653]">
+        <span>I confirm that I have reviewed the incident information and available evidence on scene.</span>
+      </label>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" onclick="closeRescueVerifyConfirmModal()"
+          class="flex-1 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#555555] font-bold text-xs">
+          Cancel
+        </button>
+        <button type="button" id="btn-confirm-rescue-verify" onclick="confirmRescuePublicVerification()"
+          class="flex-1 py-2 rounded-lg bg-[#278653] hover:bg-[#1f6e43] disabled:opacity-50 text-white font-bold text-xs shadow-subtle">
+          Confirm &amp; Publish
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Fixed Bottom Navigation Bar -->
   <div id="geosafe-responder-bottom-nav"></div>
 
@@ -646,7 +685,7 @@
   <script src="./assets/js/store.js?v=20261127b"></script>
   <script src="./assets/js/toast.js?v=20261117c"></script>
   <script src="./assets/js/responder-ui.js?v=20261121n"></script>
-  <script src="./assets/js/responder-assignments.js?v=20261127b"></script>
+  <script src="./assets/js/responder-assignments.js?v=20261206a"></script>
 </body>
 
 </html>

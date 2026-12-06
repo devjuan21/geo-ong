@@ -665,17 +665,34 @@ function renderActionButtons(currentStatus) {
   container.innerHTML = buttonsHtml;
 }
 
+function resolveQualifyingRescueHazardType(assignment) {
+  if (!assignment) return null;
+  const text = `${assignment.category || ''} ${assignment.title || ''}`.trim();
+  if (/fire|smoke|burn/i.test(text)) return 'Fire';
+  if (/flood|water|submerged/i.test(text)) return 'Flood';
+  return null;
+}
+
 function renderIncidentVerificationPanel(assignment) {
   const section = document.getElementById('dtl-incident-verify-section');
   if (!section) return;
 
   const isRescue = String(assignment?.assignmentType || '').toLowerCase() === 'rescue';
-  if (!assignment || assignment.isUnassignedIncoming || isRescue) {
+  const rescueHazardType = isRescue ? resolveQualifyingRescueHazardType(assignment) : null;
+  if (!assignment || assignment.isUnassignedIncoming || (isRescue && !rescueHazardType)) {
     section.classList.add('hidden');
     return;
   }
 
   section.classList.remove('hidden');
+  const headingEl = document.getElementById('dtl-verify-heading');
+  const subheadingEl = document.getElementById('dtl-verify-subheading');
+  const summaryEl = document.getElementById('dtl-verify-summary');
+  const summaryTypeEl = document.getElementById('dtl-verify-summary-type');
+  const summaryLocEl = document.getElementById('dtl-verify-summary-location');
+  const summaryDescEl = document.getElementById('dtl-verify-summary-desc');
+  const summaryEvidenceEl = document.getElementById('dtl-verify-summary-evidence');
+  const onSceneHintEl = document.getElementById('dtl-verify-onscene-hint');
   const badgeEl = document.getElementById('dtl-verify-status-badge');
   const pendingBox = document.getElementById('dtl-verify-pending-box');
   const doneBox = document.getElementById('dtl-verify-done-box');
@@ -684,12 +701,37 @@ function renderIncidentVerificationPanel(assignment) {
   const isVerified = Boolean(assignment.isPublic || assignment.verifiedAt);
   const rawStatus = String(assignment.rawStatus || '').toLowerCase();
   const isRejected = rawStatus === 'false_alarm' || rawStatus === 'dismissed' || rawStatus === 'cancelled' || String(assignment.status || '').toLowerCase() === 'cancelled';
+  const isOnScene = Boolean(
+    assignment.onSceneAt ||
+    ['on scene', 'on_site', 'completed'].includes(String(assignment.status || '').toLowerCase())
+  );
   const hazardWrap = document.getElementById('dtl-verify-hazard-wrap');
   const hazardSelect = document.getElementById('dtl-verify-hazard-type');
 
+  if (headingEl) {
+    headingEl.textContent = isRescue ? 'Incident Verification for Public Awareness' : 'Incident Verification';
+  }
+  if (subheadingEl) {
+    subheadingEl.textContent = isRescue
+      ? 'Review the reported incident details and available evidence before publishing this emergency to the Resident community map.'
+      : 'Verify on-scene findings to publish to Residents, or reject if false alarm.';
+  }
+  if (summaryEl) {
+    if (isRescue && rescueHazardType) {
+      summaryEl.classList.remove('hidden');
+      const residentItems = Array.isArray(assignment.residentEvidence) ? assignment.residentEvidence : [];
+      if (summaryTypeEl) summaryTypeEl.textContent = rescueHazardType;
+      if (summaryLocEl) summaryLocEl.textContent = assignment.location || 'Barangay Bayanan';
+      if (summaryDescEl) summaryDescEl.textContent = assignment.description || 'No description provided.';
+      if (summaryEvidenceEl) summaryEvidenceEl.textContent = `${residentItems.length} ${residentItems.length === 1 ? 'file' : 'files'}`;
+    } else {
+      summaryEl.classList.add('hidden');
+    }
+  }
+
   if (badgeEl) {
     if (isVerified) {
-      badgeEl.textContent = 'Verified • Public';
+      badgeEl.textContent = isRescue ? 'Verified for Public Awareness' : 'Verified • Public';
       badgeEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-[#278653] border border-emerald-200';
     } else if (isRejected) {
       badgeEl.textContent = 'Rejected • Private';
@@ -702,14 +744,21 @@ function renderIncidentVerificationPanel(assignment) {
 
   if (hazardWrap && hazardSelect) {
     hazardWrap.classList.add('hidden');
-    hazardSelect.value = '';
+    hazardSelect.value = rescueHazardType || '';
   }
 
   const verifyBtnEl = document.getElementById('btn-verify-incident');
+  const rejectBtnEl = document.getElementById('btn-reject-incident');
   if (verifyBtnEl) {
-    verifyBtnEl.textContent = 'Verify Situation';
-    verifyBtnEl.disabled = false;
-    verifyBtnEl.title = '';
+    verifyBtnEl.textContent = isRescue ? 'Verify Incident for Public Awareness' : 'Verify Situation';
+    verifyBtnEl.disabled = isRescue ? !isOnScene : false;
+    verifyBtnEl.title = isRescue && !isOnScene ? 'Arrive On Scene before verifying for public awareness' : '';
+  }
+  if (rejectBtnEl) {
+    rejectBtnEl.disabled = false;
+  }
+  if (onSceneHintEl) {
+    onSceneHintEl.classList.toggle('hidden', !(isRescue && !isVerified && !isRejected && !isOnScene));
   }
 
   if (isVerified || isRejected) {
@@ -718,7 +767,7 @@ function renderIncidentVerificationPanel(assignment) {
       doneBox.classList.remove('hidden');
       doneBox.textContent = isVerified
         ? (isRescue
-          ? 'Public Flood/Fire Awareness Incident published (awareness only — no separate responder assignment created).'
+          ? `Verified for Public Awareness (${rescueHazardType || 'Fire/Flood'}) — published to the Resident community map without creating a duplicate assignment.`
           : 'This incident report is verified and visible on the public safety map.')
         : 'This report was rejected as unverified and kept private.';
     }
@@ -757,10 +806,32 @@ window.claimAndRespondIncident = async function () {
   }
 };
 
+window.closeRescueVerifyConfirmModal = function () {
+  const modal = document.getElementById('rescue-verify-confirm-modal');
+  const chk = document.getElementById('rescue-verify-confirm-chk');
+  if (chk) chk.checked = false;
+  if (modal) modal.classList.add('hidden');
+};
+
+window.confirmRescuePublicVerification = async function () {
+  const chk = document.getElementById('rescue-verify-confirm-chk');
+  if (!chk || !chk.checked) {
+    GeoSafeResponderUI.showToast('Please confirm that you have reviewed the incident information and available evidence.', 'warning');
+    return;
+  }
+  const confirmBtn = document.getElementById('btn-confirm-rescue-verify');
+  if (confirmBtn) confirmBtn.disabled = true;
+  try {
+    await executeIncidentVerification('verify', { confirmedRescuePublic: true });
+    window.closeRescueVerifyConfirmModal();
+  } finally {
+    if (confirmBtn) confirmBtn.disabled = false;
+  }
+};
+
 window.submitIncidentVerification = async function (action) {
   if (!activeAssignmentDetail) return;
   const isRescue = String(activeAssignmentDetail.assignmentType || '').toLowerCase() === 'rescue';
-  if (isRescue) return;
   const reasonEl = document.getElementById('dtl-verify-reason');
   const reason = reasonEl ? reasonEl.value.trim() : '';
 
@@ -769,6 +840,31 @@ window.submitIncidentVerification = async function (action) {
     if (reasonEl) reasonEl.focus();
     return;
   }
+
+  if (isRescue && action === 'verify') {
+    const hazardType = resolveQualifyingRescueHazardType(activeAssignmentDetail);
+    const modal = document.getElementById('rescue-verify-confirm-modal');
+    const msgEl = document.getElementById('rescue-verify-confirm-message');
+    const chk = document.getElementById('rescue-verify-confirm-chk');
+    if (chk) chk.checked = false;
+    if (msgEl) {
+      msgEl.textContent = `Confirm that you have reviewed the ${hazardType || 'Fire/Flood'} incident details and available evidence at "${activeAssignmentDetail.location || 'Barangay Bayanan'}" before publishing it for public awareness.`;
+    }
+    if (modal) {
+      modal.classList.remove('hidden');
+      return;
+    }
+  }
+
+  await executeIncidentVerification(action);
+};
+
+async function executeIncidentVerification(action) {
+  if (!activeAssignmentDetail) return;
+  const isRescue = String(activeAssignmentDetail.assignmentType || '').toLowerCase() === 'rescue';
+  const rescueHazardType = isRescue ? resolveQualifyingRescueHazardType(activeAssignmentDetail) : null;
+  const reasonEl = document.getElementById('dtl-verify-reason');
+  const reason = reasonEl ? reasonEl.value.trim() : '';
 
   const verifyBtn = document.getElementById('btn-verify-incident');
   const rejectBtn = document.getElementById('btn-reject-incident');
@@ -783,10 +879,11 @@ window.submitIncidentVerification = async function (action) {
         action,
         reason,
         assignmentType: activeAssignmentDetail.assignmentType || 'incident',
+        publicHazardType: rescueHazardType || undefined,
       }),
     });
     GeoSafeResponderUI.showToast(
-      res.message || (action === 'verify' ? 'Incident report verified.' : 'Incident report rejected.'),
+      res.message || (action === 'verify' ? 'Incident verified for public awareness.' : 'Incident report rejected.'),
       action === 'verify' ? 'success' : 'info'
     );
     await loadAssignments({ background: true });
@@ -801,7 +898,7 @@ window.submitIncidentVerification = async function (action) {
     if (verifyBtn) verifyBtn.disabled = false;
     if (rejectBtn) rejectBtn.disabled = false;
   }
-};
+}
 
 function parseValidCoords(coords) {
   if (!coords) return null;

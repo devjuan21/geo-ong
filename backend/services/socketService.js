@@ -231,7 +231,8 @@ function emitNewReport(report) {
 
 function emitPublicVerifiedReport(report) {
   if (!io || !report) return;
-  if (report.source_rescue_id || report.sourceRescueId) return;
+  const isPublic = report.is_public !== undefined ? Boolean(report.is_public) : Boolean(report.isPublic);
+  if ((report.source_rescue_id || report.sourceRescueId) && !isPublic) return;
   const allowedStatuses = new Set(['verified', 'dispatched', 'responding', 'on_site', 'in_progress', 'resolved']);
   const rawStatus = String(report.rawStatus || report.status || '').toLowerCase();
   if (!allowedStatuses.has(rawStatus) && rawStatus !== 'verified') return;

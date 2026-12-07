@@ -52,8 +52,10 @@
 
   function renderBadge(categoryName, options = {}) {
     const label = String(categoryName || 'Other').trim() || 'Other';
-    const style = getStyleForCategory(label, options.badgeColor);
-    return `<span style="${style}" class="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide flex-shrink-0"><span>${escapeText(label)}</span></span>`;
+    const colorKey = String(options.badgeColor || inferColorFromName(label)).toLowerCase();
+    const style = COLOR_STYLES[colorKey] || COLOR_STYLES.gray;
+    const safeColor = COLOR_STYLES[colorKey] ? colorKey : 'gray';
+    return `<span data-advisory-color="${safeColor}" style="${style}" class="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wide flex-shrink-0"><span>${escapeText(label)}</span></span>`;
   }
 
   function comparePriorityThenNewest(a, b) {

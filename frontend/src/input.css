@@ -417,12 +417,18 @@ html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
 html.dark .bg-white,
 html.dark .bg-white\/95,
 html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
 html.dark .gs-panel,
 html.dark .gs-stat-card {
   background-color: var(--md-sys-color-surface-container) !important;
 }
 
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
 html.dark .bg-\[\#F8FAFC\],
 html.dark .bg-\[\#F7F7F7\],
 html.dark .bg-\[\#FBFBFA\],
@@ -433,6 +439,7 @@ html.dark .gs-typing-indicator {
 
 html.dark .bg-slate-100,
 html.dark .bg-\[\#F1F5F9\],
+html.dark .bg-\[\#F1F5F9\]\/70,
 html.dark .bg-\[\#EEEEEE\] {
   background-color: var(--md-sys-color-surface-container-high) !important;
 }
@@ -544,6 +551,8 @@ html.dark .gs-btn-primary:hover {
 
 /* Semantic Status Containers (Success, Warning, Danger, Info) */
 html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/70,
 html.dark .bg-\[\#F0FDF4\],
 html.dark .bg-teal-50 {
   background-color: rgba(16, 185, 129, 0.14) !important;
@@ -562,6 +571,10 @@ html.dark .text-\[\#0D9488\] {
 }
 
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/95,
 html.dark .bg-amber-100,
 html.dark .bg-\[\#FFFDF0\],
 html.dark .bg-\[\#FFF9E8\],
@@ -581,6 +594,7 @@ html.dark .text-\[\#8A6800\] {
 }
 
 html.dark .bg-red-50,
+html.dark .bg-red-50\/70,
 html.dark .bg-\[\#FFF1F1\],
 html.dark .bg-\[\#FFE0E0\] {
   background-color: rgba(239, 68, 68, 0.15) !important;
@@ -597,6 +611,8 @@ html.dark .text-\[\#9f1239\] {
 }
 
 html.dark .bg-blue-50,
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-50\/70,
 html.dark .bg-blue-100,
 html.dark .bg-sky-50 {
   background-color: rgba(59, 130, 246, 0.15) !important;
@@ -610,6 +626,17 @@ html.dark .text-blue-700,
 html.dark .text-sky-800 {
   color: #60A5FA !important;
 }
+
+/* Advisory Category Badges in Dark Mode */
+html.dark [data-advisory-color="blue"] { background-color: rgba(59, 130, 246, 0.18) !important; color: #93C5FD !important; border-color: rgba(96, 165, 250, 0.4) !important; }
+html.dark [data-advisory-color="cyan"] { background-color: rgba(6, 182, 212, 0.18) !important; color: #67E8F9 !important; border-color: rgba(34, 211, 238, 0.4) !important; }
+html.dark [data-advisory-color="indigo"] { background-color: rgba(99, 102, 241, 0.18) !important; color: #A5B4FC !important; border-color: rgba(129, 140, 248, 0.4) !important; }
+html.dark [data-advisory-color="amber"] { background-color: rgba(245, 185, 0, 0.16) !important; color: #FCD34D !important; border-color: rgba(251, 191, 36, 0.4) !important; }
+html.dark [data-advisory-color="red"] { background-color: rgba(239, 68, 68, 0.18) !important; color: #FCA5A5 !important; border-color: rgba(248, 113, 113, 0.4) !important; }
+html.dark [data-advisory-color="orange"] { background-color: rgba(249, 115, 22, 0.18) !important; color: #FDBA74 !important; border-color: rgba(251, 146, 60, 0.4) !important; }
+html.dark [data-advisory-color="green"] { background-color: rgba(16, 185, 129, 0.16) !important; color: #6EE7B7 !important; border-color: rgba(52, 211, 153, 0.4) !important; }
+html.dark [data-advisory-color="purple"] { background-color: rgba(168, 85, 247, 0.18) !important; color: #D8B4FE !important; border-color: rgba(192, 132, 252, 0.4) !important; }
+html.dark [data-advisory-color="gray"] { background-color: rgba(148, 163, 184, 0.16) !important; color: #CBD5E1 !important; border-color: rgba(148, 163, 184, 0.35) !important; }
 
 /* Mobile Fullscreen Messaging Panels */
 @media (max-width: 1023.98px) {

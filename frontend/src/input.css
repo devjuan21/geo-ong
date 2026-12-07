@@ -492,10 +492,12 @@ html.dark .hover\:bg-slate-200:hover {
 html.dark .border-slate-200,
 html.dark .border-slate-200\/90,
 html.dark .border-slate-300,
+html.dark .border-slate-100,
 html.dark .border-\[\#EEEEEE\],
 html.dark .border-\[\#CBD5E1\],
 html.dark .border-\[\#E2E8F0\],
 html.dark .border-\[\#F1F5F9\],
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-\[\#EEEEEE\] > :not([hidden]) ~ :not([hidden]) {
   border-color: var(--md-sys-color-outline) !important;
@@ -505,9 +507,11 @@ html.dark .divide-\[\#EEEEEE\] > :not([hidden]) ~ :not([hidden]) {
 html.dark .text-slate-900,
 html.dark .text-slate-800,
 html.dark .text-\[\#0F172A\],
+html.dark .text-\[\#0f172a\],
 html.dark .text-\[\#202020\],
 html.dark .text-\[\#172033\],
 html.dark .text-\[\#1E293B\],
+html.dark .text-\[\#1e293b\],
 html.dark .text-\[\#101D35\],
 html.dark .text-\[\#0B203B\],
 html.dark .gs-stat-value,
@@ -594,6 +598,8 @@ html.dark .border-teal-200,
 html.dark .border-teal-200\/80 {
   border-color: rgba(52, 211, 153, 0.35) !important;
 }
+html.dark .text-emerald-600,
+html.dark .text-emerald-700,
 html.dark .text-emerald-800,
 html.dark .text-emerald-900,
 html.dark .text-\[\#047857\],
@@ -619,8 +625,10 @@ html.dark .border-\[\#FFE872\],
 html.dark .border-\[\#FFD54F\] {
   border-color: rgba(251, 191, 36, 0.38) !important;
 }
-html.dark .text-amber-800,
+html.dark .text-amber-600,
 html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
 html.dark .text-\[\#8A6800\] {
   color: #FBBF24 !important;
 }
@@ -635,8 +643,10 @@ html.dark .border-red-200,
 html.dark .border-\[\#FFC2C2\] {
   border-color: rgba(248, 113, 113, 0.35) !important;
 }
+html.dark .text-red-600,
 html.dark .text-red-700,
 html.dark .text-red-800,
+html.dark .text-\[\#b91c1c\],
 html.dark .text-\[\#D93636\],
 html.dark .text-\[\#9f1239\] {
   color: #F87171 !important;
@@ -885,4 +895,80 @@ html.dark .gs-theme-icon-sun {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   Admin Reports & Analytics — Dark Mode Surface, Chart & Control Parity
+   ========================================================================== */
+html.dark #section-analytics button.bg-\[\#0f172a\],
+html.dark #analytics-drilldown-modal button.bg-\[\#0f172a\] {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+  border-color: #2563EB !important;
+}
+
+html.dark #section-analytics button.bg-\[\#0f172a\]:hover,
+html.dark #analytics-drilldown-modal button.bg-\[\#0f172a\]:hover {
+  background-color: #1D4ED8 !important;
+}
+
+html.dark #section-analytics button.hover\:border-\[\#164579\]:hover {
+  border-color: #60A5FA !important;
+}
+
+html.dark #section-analytics button:disabled,
+html.dark #analytics-drilldown-modal button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+html.dark #analytics-daily-tooltip,
+html.dark #analytics-monthly-stacked-tooltip {
+  background-color: #0B1220 !important;
+  color: #F1F5F9 !important;
+  border: 1px solid var(--md-sys-color-outline) !important;
+}
+
+html.dark #section-analytics .hover\:ring-\[\#0f172a\]:hover {
+  --tw-ring-color: #60A5FA !important;
+}
+
+/* SVG Charts (Trends, Stacked Category, Doughnut) in Dark Mode */
+html.dark #section-analytics svg text[fill="#0f172a"],
+html.dark #section-analytics svg text[fill="#0F172A"] {
+  fill: var(--md-sys-color-on-surface) !important;
+}
+
+html.dark #section-analytics svg text[fill="#334155"],
+html.dark #section-analytics svg text[fill="#475569"] {
+  fill: #CBD5E1 !important;
+}
+
+html.dark #section-analytics svg text[fill="#64748b"],
+html.dark #section-analytics svg text[fill="#64748B"],
+html.dark #section-analytics svg text[fill="#94A3B8"] {
+  fill: var(--md-sys-color-on-surface-variant) !important;
+}
+
+html.dark #section-analytics svg line[stroke="#e2e8f0"],
+html.dark #section-analytics svg line[stroke="#E2E8F0"] {
+  stroke: var(--md-sys-color-outline-variant) !important;
+}
+
+html.dark #section-analytics svg line[stroke="#cbd5e1"],
+html.dark #section-analytics svg line[stroke="#94a3b8"],
+html.dark #section-analytics svg line[stroke="#94A3B8"] {
+  stroke: var(--md-sys-color-outline) !important;
+}
+
+html.dark #section-analytics svg rect[stroke="#FFFFFF"] {
+  stroke: var(--md-sys-color-surface-container) !important;
+}
+
+html.dark #section-analytics svg rect[fill="#0A58CA"] {
+  fill: #3B82F6 !important;
+}
+
+html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
+  fill: #60A5FA !important;
 }

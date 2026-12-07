@@ -1062,58 +1062,129 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
   html.dark #section-analytics .bg-white,
   html.dark #section-analytics .bg-slate-50,
   html.dark #section-analytics .bg-slate-50\/70,
-  html.dark #section-analytics .bg-slate-100 {
+  html.dark #section-analytics .bg-slate-100,
+  #section-analytics,
+  #section-analytics .bg-white,
+  #section-analytics .bg-slate-50,
+  #section-analytics .bg-slate-50\/70,
+  #section-analytics .bg-slate-100 {
     background-color: #FFFFFF !important;
     color: #0F172A !important;
   }
 
-  html.dark #section-analytics .bg-emerald-50 { background-color: #ECFDF5 !important; }
-  html.dark #section-analytics .bg-amber-50 { background-color: #FFFBEB !important; }
-  html.dark #section-analytics .bg-blue-50 { background-color: #EFF6FF !important; }
-
-  html.dark #section-analytics .text-\[\#0f172a\],
-  html.dark #section-analytics .text-\[\#0F172A\],
-  html.dark #section-analytics .text-\[\#1e293b\],
-  html.dark #section-analytics .text-slate-900,
-  html.dark #section-analytics .text-slate-800,
-  html.dark #section-analytics .text-slate-700 {
+  #section-analytics,
+  #section-analytics * {
     color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
   }
 
+  html.dark #section-analytics .bg-emerald-50,
+  #section-analytics .bg-emerald-50 { background-color: #ECFDF5 !important; }
+  html.dark #section-analytics .bg-amber-50,
+  #section-analytics .bg-amber-50 { background-color: #FFFBEB !important; }
+  html.dark #section-analytics .bg-blue-50,
+  #section-analytics .bg-blue-50 { background-color: #EFF6FF !important; }
+
+  /* Ensure heatmap & dark-filled badges remain readable even if background graphics are off */
+  #section-analytics .bg-\[\#164579\],
+  #section-analytics .bg-\[\#3b82f6\],
+  #section-analytics .bg-blue-100 {
+    background-color: #EFF6FF !important;
+    border: 1px solid #93C5FD !important;
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+  }
+
+  #section-analytics .text-slate-600,
+  #section-analytics .text-slate-500,
+  #section-analytics .text-slate-400,
+  #section-analytics .text-\[\#64748B\],
+  #section-analytics .text-\[\#777777\],
   html.dark #section-analytics .text-slate-600,
-  html.dark #section-analytics .text-slate-500 {
+  html.dark #section-analytics .text-slate-500,
+  html.dark #section-analytics .text-slate-400 {
     color: #475569 !important;
+    -webkit-text-fill-color: #475569 !important;
   }
 
+  #section-analytics .text-emerald-700,
+  #section-analytics .text-emerald-800,
   html.dark #section-analytics .text-emerald-700,
-  html.dark #section-analytics .text-emerald-800 { color: #047857 !important; }
+  html.dark #section-analytics .text-emerald-800 {
+    color: #047857 !important;
+    -webkit-text-fill-color: #047857 !important;
+  }
+
+  #section-analytics .text-amber-700,
+  #section-analytics .text-amber-800,
+  #section-analytics .text-amber-600,
   html.dark #section-analytics .text-amber-700,
   html.dark #section-analytics .text-amber-800,
-  html.dark #section-analytics .text-amber-600 { color: #B45309 !important; }
-  html.dark #section-analytics .text-\[\#b91c1c\],
-  html.dark #section-analytics .text-\[\#D93636\] { color: #B91C1C !important; }
-  html.dark #section-analytics .text-\[\#0A58CA\],
-  html.dark #section-analytics .text-\[\#164579\] { color: #164579 !important; }
+  html.dark #section-analytics .text-amber-600 {
+    color: #B45309 !important;
+    -webkit-text-fill-color: #B45309 !important;
+  }
 
+  #section-analytics .text-\[\#b91c1c\],
+  #section-analytics .text-\[\#D93636\],
+  html.dark #section-analytics .text-\[\#b91c1c\],
+  html.dark #section-analytics .text-\[\#D93636\] {
+    color: #B91C1C !important;
+    -webkit-text-fill-color: #B91C1C !important;
+  }
+
+  #section-analytics .text-\[\#0A58CA\],
+  #section-analytics .text-\[\#164579\],
+  html.dark #section-analytics .text-\[\#0A58CA\],
+  html.dark #section-analytics .text-\[\#164579\] {
+    color: #164579 !important;
+    -webkit-text-fill-color: #164579 !important;
+  }
+
+  #section-analytics .border-slate-200,
+  #section-analytics .border-slate-300,
+  #section-analytics .border-slate-100,
   html.dark #section-analytics .border-slate-200,
   html.dark #section-analytics .border-slate-300,
   html.dark #section-analytics .border-slate-100 {
     border-color: #CBD5E1 !important;
   }
 
+  /* Reset Leaflet dark tile filter in print */
+  html.dark .leaflet-tile-pane {
+    filter: none !important;
+  }
+  html.dark .leaflet-container {
+    background-color: #F1F5F9 !important;
+  }
+
   /* SVG Charts: crisp dark labels & subtle gridlines on white paper */
-  html.dark #section-analytics svg text[fill="#0f172a"],
-  html.dark #section-analytics svg text[fill="#0F172A"] { fill: #0F172A !important; }
-  html.dark #section-analytics svg text[fill="#334155"],
-  html.dark #section-analytics svg text[fill="#475569"] { fill: #334155 !important; }
+  #section-analytics svg text,
+  html.dark #section-analytics svg text {
+    fill: #0F172A !important;
+    opacity: 1 !important;
+  }
+  #section-analytics svg text[fill="#64748b"],
+  #section-analytics svg text[fill="#64748B"],
+  #section-analytics svg text[fill="#94A3B8"],
   html.dark #section-analytics svg text[fill="#64748b"],
   html.dark #section-analytics svg text[fill="#64748B"],
-  html.dark #section-analytics svg text[fill="#94A3B8"] { fill: #64748B !important; }
+  html.dark #section-analytics svg text[fill="#94A3B8"] {
+    fill: #475569 !important;
+  }
+  #section-analytics svg line[stroke="#e2e8f0"],
+  #section-analytics svg line[stroke="#E2E8F0"],
   html.dark #section-analytics svg line[stroke="#e2e8f0"],
   html.dark #section-analytics svg line[stroke="#E2E8F0"] { stroke: #E2E8F0 !important; }
+  #section-analytics svg line[stroke="#cbd5e1"],
+  #section-analytics svg line[stroke="#94a3b8"],
+  #section-analytics svg line[stroke="#94A3B8"],
   html.dark #section-analytics svg line[stroke="#cbd5e1"],
   html.dark #section-analytics svg line[stroke="#94a3b8"],
   html.dark #section-analytics svg line[stroke="#94A3B8"] { stroke: #94A3B8 !important; }
+  #section-analytics svg rect[stroke="#FFFFFF"],
   html.dark #section-analytics svg rect[stroke="#FFFFFF"] { stroke: #FFFFFF !important; }
 
   /* Show dedicated print header & footer */
@@ -1130,8 +1201,13 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
     gap: 8px !important;
   }
 
-  /* Prevent clipping & unwanted mid-card splits */
-  #section-analytics > div,
+  /* Allow multi-card grid wrappers to break between cards; keep individual cards intact */
+  #section-analytics > .grid {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  #section-analytics > .grid > *,
   #analytics-daily-chart-card,
   #analytics-category-doughnut-card,
   #analytics-monthly-stacked-card {
@@ -1144,6 +1220,13 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
     page-break-inside: avoid;
   }
 
+  /* Allow truncated labels & table cells to wrap cleanly without clipping */
+  #section-analytics .truncate {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
   #section-analytics .overflow-x-auto,
   #section-analytics .overflow-hidden {
     overflow: visible !important;
@@ -1154,6 +1237,16 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
     min-width: 0 !important;
     width: 100% !important;
     height: auto !important;
+  }
+
+  #analytics-activity-heatmap table {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  #analytics-activity-heatmap td > button {
+    width: 18px !important;
+    height: 18px !important;
+    font-size: 8px !important;
   }
 
   #section-analytics svg {
@@ -1173,6 +1266,12 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
   #section-analytics table {
     width: 100% !important;
     border-collapse: collapse !important;
+  }
+
+  #section-analytics th,
+  #section-analytics td {
+    border-color: #CBD5E1 !important;
+    word-break: break-word;
   }
 
   #section-analytics thead {

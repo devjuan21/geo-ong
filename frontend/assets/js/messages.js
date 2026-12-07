@@ -153,6 +153,14 @@
     const params = new URLSearchParams(window.location.search || '');
     const reqConvId = params.get('conversationId');
     const reqRescueId = params.get('rescueId');
+    const fromSource = params.get('from');
+    const openRef = params.get('openRef');
+    const returnBtn = document.getElementById('thread-return-details-btn');
+    if (returnBtn && (fromSource === 'report-rescue' || fromSource === 'rescue-requests')) {
+      const targetPage = fromSource === 'rescue-requests' ? 'rescue-requests.html' : 'report-rescue.html';
+      returnBtn.href = openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage;
+      returnBtn.classList.remove('hidden');
+    }
 
     if (reqConvId) {
       const targetId = Number(reqConvId);
@@ -718,8 +726,11 @@
     state.isLoadingOlder = false;
 
     const params = new URLSearchParams(window.location.search || '');
-    if (params.get('from') === 'report-rescue') {
-      window.location.href = 'report-rescue.html';
+    const fromSource = params.get('from');
+    const openRef = params.get('openRef');
+    if (fromSource === 'report-rescue' || fromSource === 'rescue-requests') {
+      const targetPage = fromSource === 'rescue-requests' ? 'rescue-requests.html' : 'report-rescue.html';
+      window.location.href = openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage;
       return;
     }
     renderActiveThreadState();

@@ -184,6 +184,7 @@ function formatRescueForPortal(r, updates = [], photos = [], meta = {}) {
   const countVal = category === 'exact' && r.people_count !== null ? Number(r.people_count) : null;
   const assignedUnit = meta.assignedUnit || null;
   const assignedResponderName = meta.assignedResponderName || null;
+  const assignedResponderCode = meta.assignedResponderCode || null;
   const assignmentStatus = meta.assignmentStatus || null;
   const responderContact = assignedResponderName
     ? `Responder: ${assignedResponderName}${assignmentStatus ? ` (${assignmentStatus})` : ''}`
@@ -200,12 +201,20 @@ function formatRescueForPortal(r, updates = [], photos = [], meta = {}) {
     peopleCountDisplay: formatPeopleCountDisplay(countVal, category),
     assignedResponderId: meta.assignedResponderId || null,
     assignedResponderName,
+    assignedResponderCode,
     assignedUnit,
     assignmentStatus,
+    acceptedAt: meta.acceptedAt || null,
+    enRouteAt: meta.enRouteAt || null,
+    onSceneAt: meta.onSceneAt || null,
+    completedAt: meta.completedAt || null,
     responderContact,
     conversationId: meta.conversationId || null,
     conversationStatus: meta.conversationStatus || null,
     conversationArchived: Boolean(meta.conversationArchived),
+    conversationUnreadCount: Number(meta.conversationUnreadCount || 0),
+    verifiedAt: r.verified_at || null,
+    isPublic: Boolean(r.is_public),
     vulnerableDetails: r.vulnerable_details || 'None specified',
     location: r.address || 'Barangay Bayanan, Muntinlupa City',
     landmark: r.landmark || '',
@@ -463,7 +472,8 @@ async function loadRescuePortalEnrichment(rescueIds, userId, isResidentUser) {
     const [assignRows] = await pool.query(
       `SELECT DISTINCT ON (ra.rescue_id)
               ra.rescue_id, ra.responder_user_id, ra.assignment_status,
-              u.name AS responder_name,
+              ra.accepted_at, ra.en_route_at, ra.on_scene_at, ra.completed_at,
+              u.name AS responder_name, u.user_code AS responder_code,
               rp.assigned_unit, rp.department
        FROM rescue_assignments ra
        JOIN users u ON u.id = ra.responder_user_id
@@ -477,24 +487,34 @@ async function loadRescuePortalEnrichment(rescueIds, userId, isResidentUser) {
       metaByRescue.set(a.rescue_id, {
         assignedResponderId: Number(a.responder_user_id),
         assignedResponderName: a.responder_name || 'Responder',
+        assignedResponderCode: a.responder_code || null,
         assignedUnit: a.assigned_unit || a.department || 'Barangay Bayanan Response Unit',
         assignmentStatus: a.assignment_status || 'Assigned',
+        acceptedAt: a.accepted_at || null,
+        enRouteAt: a.en_route_at || null,
+        onSceneAt: a.on_scene_at || null,
+        completedAt: a.completed_at || null,
         conversationId: null,
         conversationStatus: null,
         conversationArchived: false,
+        conversationUnreadCount: 0,
       });
     }
 
     const [convRows] = await pool.query(
       `SELECT DISTINCT ON (c.rescue_id)
               c.id AS conversation_id, c.rescue_id, c.status AS conversation_status,
-              COALESCE(cp.is_archived, FALSE) AS is_archived
+              COALESCE(cp.is_archived, FALSE) AS is_archived,
+              (SELECT COUNT(*)::int FROM conversation_messages cm
+               WHERE cm.conversation_id = c.id
+                 AND cm.sender_user_id <> ?
+                 AND (cp.last_read_at IS NULL OR cm.created_at > cp.last_read_at)) AS unread_count
        FROM conversations c
        LEFT JOIN conversation_participants cp
          ON cp.conversation_id = c.id AND cp.user_id = ?
        WHERE c.rescue_id IN (${inClause.placeholders})
        ORDER BY c.rescue_id, c.id DESC`,
-      [userId, ...inClause.params]
+      [userId, userId, ...inClause.params]
     );
     for (const c of convRows) {
       const cur = metaByRescue.get(c.rescue_id) || {};
@@ -503,6 +523,7 @@ async function loadRescuePortalEnrichment(rescueIds, userId, isResidentUser) {
         conversationId: Number(c.conversation_id),
         conversationStatus: c.conversation_status || 'Active',
         conversationArchived: Boolean(c.is_archived),
+        conversationUnreadCount: Number(c.unread_count || 0),
       });
     }
   } catch {

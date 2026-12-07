@@ -1190,12 +1190,14 @@ window.loadSubmittedReports = async function () {
 
     const normalizedReports = reports.map((r) => ({
       kind: 'report',
+      dbId: r.databaseId || null,
       typeLabel: 'Incident Report',
       ref: r.referenceNumber || r.id || '',
       title: r.title || r.incidentType || 'Incident Report',
       category: r.incidentType || r.incident_type || 'Incident',
       description: r.description || '',
       location: r.location || r.address || 'Barangay Bayanan',
+      coordinates: r.coordinates || null,
       status: r.status || 'Pending Verification',
       reviewRemarks: r.reviewRemarks || '',
       submittedAt: r.submittedAt || r.created_at || r.createdAt || null,
@@ -1210,13 +1212,27 @@ window.loadSubmittedReports = async function () {
       title: q.emergencyType || q.emergency_type || 'Rescue Request',
       category: q.emergencyType || q.emergency_type || 'Emergency Rescue',
       description: q.description || q.vulnerableDetails || '',
+      peopleCountDisplay: q.peopleCountDisplay || '',
+      vulnerableDetails: q.vulnerableDetails || 'None specified',
       location: q.location || q.address || 'Barangay Bayanan',
+      landmark: q.landmark || '',
+      coordinates: q.coordinates || null,
       status: q.status || 'Pending',
       assignedResponderId: q.assignedResponderId || null,
       assignedResponderName: q.assignedResponderName || null,
+      assignedResponderCode: q.assignedResponderCode || null,
+      assignedUnit: q.assignedUnit || null,
+      assignmentStatus: q.assignmentStatus || null,
+      acceptedAt: q.acceptedAt || null,
+      enRouteAt: q.enRouteAt || null,
+      onSceneAt: q.onSceneAt || null,
+      completedAt: q.completedAt || null,
       conversationId: q.conversationId || null,
       conversationStatus: q.conversationStatus || null,
       conversationArchived: Boolean(q.conversationArchived),
+      conversationUnreadCount: Number(q.conversationUnreadCount || 0),
+      photos: Array.isArray(q.photos) ? q.photos : [],
+      updates: Array.isArray(q.updates) ? q.updates : [],
       submittedAt: q.requestDate || q.created_at || q.createdAt || null,
       fullHref: 'rescue-requests.html'
     }));
@@ -1280,6 +1296,17 @@ window.loadSubmittedReports = async function () {
       if (updatedIdx !== -1) {
         window.openSubmissionDetailModal(updatedIdx);
       }
+    } else if (!window._geoSafeOpenRefHandled) {
+      const openRef = new URLSearchParams(window.location.search || '').get('openRef');
+      if (openRef) {
+        window._geoSafeOpenRefHandled = true;
+        const targetIdx = submittedRecordsCache.findIndex(
+          (rec) => String(rec.ref || '').toLowerCase() === openRef.trim().toLowerCase()
+        );
+        if (targetIdx !== -1) {
+          window.openSubmissionDetailModal(targetIdx);
+        }
+      }
     }
   } catch (err) {
     console.error('[Report/Rescue] loadSubmittedReports failed:', err);
@@ -1290,7 +1317,151 @@ window.loadSubmittedReports = async function () {
   }
 };
 
-window.openSubmissionDetailModal = function (index) {
+window.switchSubmissionDetailTab = function (tabName) {
+  const tabs = ['overview', 'responder', 'activity', 'evidence'];
+  const activeTab = tabs.includes(tabName) ? tabName : 'overview';
+
+  document.querySelectorAll('.sub-detail-tab-btn').forEach((btn) => {
+    const isMatch = btn.getAttribute('data-sub-tab') === activeTab;
+    btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+    btn.className = isMatch
+      ? 'sub-detail-tab-btn px-3 py-1.5 rounded-md text-xs font-bold bg-[#2563EB] text-white whitespace-nowrap transition-colors'
+      : 'sub-detail-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-[#475569] hover:bg-slate-200/70 whitespace-nowrap transition-colors';
+  });
+
+  tabs.forEach((t) => {
+    const panel = document.getElementById(`sub-tab-panel-${t}`);
+    if (panel) panel.classList.toggle('hidden', t !== activeTab);
+  });
+};
+
+function renderSubmissionDetailSections(item) {
+  // 1. Rescue extra fields
+  const rescueExtra = document.getElementById('sub-detail-rescue-extra');
+  const peopleEl = document.getElementById('sub-detail-people');
+  const vulnEl = document.getElementById('sub-detail-vulnerable');
+  if (rescueExtra) {
+    if (item.kind === 'rescue') {
+      rescueExtra.classList.remove('hidden');
+      if (peopleEl) peopleEl.textContent = item.peopleCountDisplay || 'Not specified';
+      if (vulnEl) vulnEl.textContent = item.vulnerableDetails || 'None specified';
+    } else {
+      rescueExtra.classList.add('hidden');
+    }
+  }
+
+  // 2. Responder Information Tab
+  const responderBox = document.getElementById('sub-detail-responder-content');
+  if (responderBox) {
+    if (item.assignedResponderId || item.assignedResponderName) {
+      const timeRows = [
+        item.acceptedAt ? `<div><span class="text-[#777777] font-semibold">Accepted:</span> <strong class="text-[#202020]">${escapeHtmlSafe(formatSubmissionDate(item.acceptedAt))}</strong></div>` : '',
+        item.enRouteAt ? `<div><span class="text-[#777777] font-semibold">En Route:</span> <strong class="text-[#202020]">${escapeHtmlSafe(formatSubmissionDate(item.enRouteAt))}</strong></div>` : '',
+        item.onSceneAt ? `<div><span class="text-[#777777] font-semibold">Arrival Confirmed:</span> <strong class="text-[#278653]">${escapeHtmlSafe(formatSubmissionDate(item.onSceneAt))}</strong></div>` : '',
+        item.completedAt ? `<div><span class="text-[#777777] font-semibold">Completed:</span> <strong class="text-[#202020]">${escapeHtmlSafe(formatSubmissionDate(item.completedAt))}</strong></div>` : '',
+      ].filter(Boolean).join('');
+
+      responderBox.innerHTML = `
+        <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-200">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#2563EB] block">Assigned Responder</span>
+            <p class="text-sm font-bold text-[#202020] mt-0.5">${escapeHtmlSafe(item.assignedResponderName || 'Assigned Responder')}</p>
+            ${item.assignedResponderCode ? `<p class="text-[11px] font-mono text-[#64748B]">ID: ${escapeHtmlSafe(item.assignedResponderCode)}</p>` : ''}
+          </div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            ${escapeHtmlSafe(item.assignmentStatus || item.status || 'Assigned')}
+          </span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${item.assignedUnit ? `<div><span class="text-[#777777] font-semibold">Unit / Team:</span> <strong class="text-[#202020]">${escapeHtmlSafe(item.assignedUnit)}</strong></div>` : ''}
+          <div><span class="text-[#777777] font-semibold">Operational Status:</span> <strong class="text-[#202020]">${escapeHtmlSafe(item.status || 'Active')}</strong></div>
+          ${timeRows}
+        </div>
+        <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2">
+          <button type="button" onclick="switchSubmissionDetailTab('activity')"
+            class="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[#172033] font-semibold text-xs transition-colors">
+            View Responder Activity
+          </button>
+        </div>
+      `;
+    } else {
+      responderBox.innerHTML = `
+        <div class="space-y-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-[#8A6800] block">Awaiting Responder Acceptance</span>
+          <p class="text-xs text-[#475569] leading-relaxed">
+            No responder has accepted this ${item.kind === 'rescue' ? 'rescue request' : 'incident report'} yet. Genuine responder details and activity timestamps will appear here once a responder accepts.
+          </p>
+        </div>
+      `;
+    }
+  }
+
+  // 3. Responder Activity / Audit Trail Tab
+  const activityBox = document.getElementById('sub-detail-activity-list');
+  if (activityBox) {
+    const timeline = Array.isArray(item.timeline) ? item.timeline : (Array.isArray(item.updates) ? item.updates : []);
+    if (timeline.length === 0) {
+      activityBox.innerHTML = `
+        <p class="text-xs text-[#64748B] italic">
+          No recorded responder activity events yet. Submitted on ${escapeHtmlSafe(formatSubmissionDate(item.submittedAt) || 'record creation')}.
+        </p>
+      `;
+    } else {
+      activityBox.innerHTML = `
+        <ol class="space-y-3 border-l-2 border-slate-200 pl-3.5 ml-1">
+          ${timeline.map((ev) => {
+            const ts = ev.timestamp || ev.createdAt || ev.created_at || null;
+            const timeLabel = ts ? formatSubmissionDate(ts) : '';
+            const actor = ev.author ? ` · ${escapeHtmlSafe(ev.author)}` : '';
+            const note = ev.note || ev.remarks || ev.work_notes || '';
+            return `
+              <li class="relative">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] ring-2 ring-white absolute -left-[21px] top-1"></span>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-bold text-[#202020]">${escapeHtmlSafe(ev.status || 'Status Update')}</span>
+                  ${timeLabel ? `<span class="text-[10px] text-[#64748B]">${escapeHtmlSafe(timeLabel)}${actor}</span>` : ''}
+                </div>
+                ${note ? `<p class="text-[#475569] mt-0.5 leading-relaxed">${escapeHtmlSafe(note)}</p>` : ''}
+              </li>
+            `;
+          }).join('')}
+        </ol>
+      `;
+    }
+  }
+
+  // 4. Location & Evidence Tab
+  const evLocEl = document.getElementById('sub-detail-evidence-loc');
+  const evCoordsEl = document.getElementById('sub-detail-evidence-coords');
+  const evCountEl = document.getElementById('sub-detail-evidence-count');
+  const evGridEl = document.getElementById('sub-detail-evidence-grid');
+  if (evLocEl) evLocEl.textContent = item.location + (item.landmark ? ` (Landmark: ${item.landmark})` : '');
+  if (evCoordsEl) {
+    const lat = Number(item.coordinates && item.coordinates.lat);
+    const lng = Number(item.coordinates && item.coordinates.lng);
+    evCoordsEl.textContent = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)
+      ? `GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`
+      : 'GPS coordinates not recorded';
+  }
+  const photos = Array.isArray(item.photos) ? item.photos.filter(Boolean) : [];
+  if (evCountEl) evCountEl.textContent = `${photos.length} ${photos.length === 1 ? 'file' : 'files'}`;
+  if (evGridEl) {
+    if (photos.length === 0) {
+      evGridEl.className = 'block';
+      evGridEl.innerHTML = '<p class="text-xs text-[#64748B] italic">No photo evidence attached.</p>';
+    } else {
+      evGridEl.className = 'grid grid-cols-2 sm:grid-cols-3 gap-2';
+      evGridEl.innerHTML = photos.map((url, idx) => `
+        <a href="${escapeHtmlSafe(url)}" target="_blank" rel="noopener"
+          class="block rounded-md border border-slate-200 overflow-hidden bg-white hover:border-[#2563EB] transition-colors">
+          <img src="${escapeHtmlSafe(url)}" alt="Evidence photo ${idx + 1}" class="w-full h-24 object-cover">
+        </a>
+      `).join('');
+    }
+  }
+}
+
+window.openSubmissionDetailModal = async function (index, initialTab = 'overview') {
   const item = submittedRecordsCache[index];
   if (!item) return;
 
@@ -1316,13 +1487,14 @@ window.openSubmissionDetailModal = function (index) {
   const fullLink = document.getElementById('sub-detail-full-link');
   const msgBtn = document.getElementById('sub-detail-message-btn');
   const msgLabel = document.getElementById('sub-detail-message-label');
+  const msgUnread = document.getElementById('sub-detail-message-unread');
   const msgDisabledBtn = document.getElementById('sub-detail-message-disabled');
 
   if (typeBadge) {
     typeBadge.textContent = item.typeLabel;
     typeBadge.className = item.kind === 'rescue'
-      ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold mb-1 bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2]'
-      : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold mb-1 bg-slate-50 text-[#8A6800] border border-[#FFE872]';
+      ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2]'
+      : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 text-[#8A6800] border border-[#FFE872]';
   }
   if (statusBadge) {
     statusBadge.textContent = item.status;
@@ -1373,14 +1545,18 @@ window.openSubmissionDetailModal = function (index) {
           ...(item.conversationId ? { conversationId: String(item.conversationId) } : {}),
           ...(item.dbId ? { rescueId: String(item.dbId) } : {}),
           from: 'report-rescue',
+          ...(item.ref ? { openRef: String(item.ref) } : {}),
         });
         msgBtn.href = `messages.html?${qs.toString()}`;
         if (msgLabel) {
-          if (item.conversationStatus === 'Closed') {
-            msgLabel.textContent = 'Contact Responder (Closed)';
-          } else {
-            msgLabel.textContent = 'Contact Responder';
-          }
+          msgLabel.textContent = item.conversationStatus === 'Closed'
+            ? 'Message Responder (Closed)'
+            : 'Message Responder';
+        }
+        if (msgUnread) {
+          const unread = Number(item.conversationUnreadCount || 0);
+          msgUnread.textContent = String(unread);
+          msgUnread.classList.toggle('hidden', unread <= 0);
         }
         msgBtn.classList.remove('hidden');
       }
@@ -1390,7 +1566,57 @@ window.openSubmissionDetailModal = function (index) {
     }
   }
 
+  renderSubmissionDetailSections(item);
+  window.switchSubmissionDetailTab(initialTab);
   if (modal) modal.classList.remove('hidden');
+
+  // Hydrate full genuine details (Responder info, Activity Trail, Evidence) from PostgreSQL API
+  if (window.geoSafeStore && item.dbId) {
+    try {
+      if (item.kind === 'report') {
+        const data = await window.geoSafeStore.request(`/reports/${encodeURIComponent(item.dbId)}`, { method: 'GET' });
+        const rep = data && data.report;
+        if (rep && activeSubmissionDetailKey && String(activeSubmissionDetailKey.dbId) === String(item.dbId)) {
+          const enriched = {
+            ...item,
+            assignedResponderId: rep.assignedResponderId || rep.assigned_to || null,
+            assignedResponderName: rep.assignedResponderName || rep.responder_name || null,
+            assignedResponderCode: rep.assignedResponderCode || rep.responder_code || null,
+            assignedUnit: rep.assignedUnit || null,
+            assignmentStatus: rep.assignmentStatus || null,
+            acceptedAt: rep.acceptedAt || null,
+            enRouteAt: rep.enRouteAt || null,
+            onSceneAt: rep.onSceneAt || null,
+            completedAt: rep.completedAt || rep.resolved_at || null,
+            timeline: Array.isArray(rep.timeline) ? rep.timeline : [],
+            photos: Array.isArray(rep.photos) ? rep.photos : [],
+          };
+          renderSubmissionDetailSections(enriched);
+        }
+      } else if (item.kind === 'rescue') {
+        const q = await window.geoSafeStore.request(`/rescue-requests/${encodeURIComponent(item.dbId)}`, { method: 'GET' });
+        if (q && activeSubmissionDetailKey && String(activeSubmissionDetailKey.dbId) === String(item.dbId)) {
+          const enriched = {
+            ...item,
+            assignedResponderId: q.assignedResponderId || item.assignedResponderId || null,
+            assignedResponderName: q.assignedResponderName || item.assignedResponderName || null,
+            assignedResponderCode: q.assignedResponderCode || item.assignedResponderCode || null,
+            assignedUnit: q.assignedUnit || item.assignedUnit || null,
+            assignmentStatus: q.assignmentStatus || item.assignmentStatus || null,
+            acceptedAt: q.acceptedAt || null,
+            enRouteAt: q.enRouteAt || null,
+            onSceneAt: q.onSceneAt || null,
+            completedAt: q.completedAt || null,
+            photos: Array.isArray(q.photos) ? q.photos : item.photos,
+            updates: Array.isArray(q.updates) ? q.updates : item.updates,
+          };
+          renderSubmissionDetailSections(enriched);
+        }
+      }
+    } catch (err) {
+      console.warn('[Report/Rescue] Could not hydrate full detail record:', err.message);
+    }
+  }
 };
 
 window.closeSubmissionDetailModal = function () {

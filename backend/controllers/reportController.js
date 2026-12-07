@@ -15,11 +15,13 @@ const VALID_STATUSES = ['pending', 'verified', 'dispatched', 'responding', 'on_s
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 
 const REPORT_SELECT = `
-  SELECT r.*, u.name AS reporter_name, resp.name AS responder_name,
+  SELECT r.*, u.name AS reporter_name, resp.name AS responder_name, resp.user_code AS responder_code,
+    ver.name AS verified_by_name,
     COALESCE((SELECT h.remarks FROM incident_status_history h WHERE h.incident_id = r.id ORDER BY h.created_at DESC, h.id DESC LIMIT 1), '') AS latest_remarks
   FROM reports r
   JOIN users u ON r.user_id = u.id
-  LEFT JOIN users resp ON r.assigned_to = resp.id`;
+  LEFT JOIN users resp ON r.assigned_to = resp.id
+  LEFT JOIN users ver ON r.verified_by = ver.id`;
 
 function dbUnavailable(res, err, action) {
   console.error(`[Reports API] ${action} failed:`, err.message);
@@ -338,9 +340,57 @@ async function getReportById(req, res) {
     );
     const residentEvidence = attachments.filter((a) => !a.evidence_type || a.evidence_type === 'resident_report');
     const responderCompletionEvidence = attachments.filter((a) => a.evidence_type === 'responder_completion');
+
+    const [assignRows] = await pool.query(
+      `SELECT ia.id, ia.responder_user_id, ia.assignment_status, ia.assigned_at, ia.accepted_at, ia.en_route_at, ia.on_scene_at, ia.completed_at,
+              u.name AS responder_name, u.user_code AS responder_code, rp.assigned_unit, rp.department
+       FROM incident_assignments ia
+       JOIN users u ON u.id = ia.responder_user_id
+       LEFT JOIN responder_profiles rp ON rp.user_id = ia.responder_user_id
+       WHERE ia.report_id = ?
+         AND ia.assignment_status <> 'Reassigned'
+       ORDER BY ia.assigned_at DESC, ia.id DESC
+       LIMIT 1`,
+      [row.id]
+    );
+    const activeAssign = assignRows[0] || null;
+
+    const [historyRows] = await pool.query(
+      `SELECT h.id, h.old_status, h.new_status AS status, h.remarks AS note, h.created_at AS timestamp, u.name AS author
+       FROM incident_status_history h
+       LEFT JOIN users u ON u.id = h.changed_by
+       WHERE h.incident_id = ?
+       ORDER BY h.created_at ASC, h.id ASC`,
+      [row.id]
+    );
+
+    const [updateRows] = await pool.query(
+      `SELECT iu.id, iu.status_update AS status, iu.work_notes AS note, iu.created_at AS timestamp, u.name AS author
+       FROM incident_updates iu
+       LEFT JOIN users u ON u.id = iu.responder_user_id
+       WHERE iu.report_id = ?
+         AND COALESCE(iu.is_internal_only, FALSE) = FALSE
+       ORDER BY iu.created_at ASC, iu.id ASC`,
+      [row.id]
+    );
+
+    const timeline = [...historyRows, ...updateRows].sort(
+      (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+    );
+
     return res.json({
       report: {
         ...row,
+        assignedResponderId: activeAssign ? Number(activeAssign.responder_user_id) : (row.assigned_to || null),
+        assignedResponderName: activeAssign ? activeAssign.responder_name : (row.responder_name || null),
+        assignedResponderCode: activeAssign ? activeAssign.responder_code : (row.responder_code || null),
+        assignedUnit: activeAssign ? (activeAssign.assigned_unit || activeAssign.department || null) : null,
+        assignmentStatus: activeAssign ? activeAssign.assignment_status : null,
+        acceptedAt: activeAssign ? activeAssign.accepted_at : null,
+        enRouteAt: activeAssign ? activeAssign.en_route_at : null,
+        onSceneAt: activeAssign ? activeAssign.on_scene_at : null,
+        completedAt: activeAssign ? activeAssign.completed_at : (row.resolved_at || null),
+        timeline,
         attachments,
         residentEvidence,
         responderCompletionEvidence,

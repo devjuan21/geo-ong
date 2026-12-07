@@ -452,6 +452,28 @@
     }
   }
 
+  function navigateFromDashboardKpi(target, options = {}) {
+    if (target === 'reports') {
+      const status = options.status || 'all';
+      const type = options.type || 'all';
+      state.reports.filters.status = status;
+      state.reports.filters.type = type;
+      state.reports.pagination.page = 1;
+
+      document.querySelectorAll('.report-filter-btn').forEach((b) => {
+        const isMatch = (b.getAttribute('data-report-filter') || 'all') === status;
+        b.className = isMatch
+          ? 'report-filter-btn px-3 py-1 rounded-lg bg-[#202020] text-[#FFF9E8] font-bold'
+          : 'report-filter-btn px-3 py-1 rounded-lg text-[#555555] hover:text-[#202020]';
+      });
+
+      const typeSelect = document.getElementById('reports-type-select');
+      if (typeSelect) typeSelect.value = type;
+    }
+
+    switchSection(target);
+  }
+
   // ============================================================================
   // SECTION 1: DASHBOARD (Summary Statistics + Incident Map + Activity Feed)
   // ============================================================================
@@ -6353,7 +6375,8 @@
     resetFacilityForm,
     editAdminFacility,
     saveAdminFacility,
-    toggleFacilityActiveStatus
+    toggleFacilityActiveStatus,
+    navigateFromDashboardKpi
   };
 
   document.addEventListener('DOMContentLoaded', initAdminPortal);

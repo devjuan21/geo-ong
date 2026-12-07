@@ -617,37 +617,49 @@
 
         <!-- 6 Summary Statistics Cards (Uniform Responsive CSS Grid) -->
         <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'all', type: 'all' })"
+            aria-label="Total Reports — open Incident Reports"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Total Reports</span>
             <span id="stat-total-reports" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
-          </div>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'pending', type: 'all' })"
+            aria-label="Pending Review — open pending Incident Reports"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Pending Review</span>
             <span id="stat-pending-review" class="text-2xl font-bold text-[#8A6800] tabular-nums mt-2 block">0</span>
-          </div>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'verified', type: 'incident' })"
+            aria-label="Verified Incidents — open verified Incident Reports"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Verified Incidents</span>
             <span id="stat-verified-incidents" class="text-2xl font-bold text-emerald-700 tabular-nums mt-2 block">0</span>
-          </div>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'all', type: 'rescue' })"
+            aria-label="Active Rescues — open Rescue Requests"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Active Rescues</span>
             <span id="stat-active-rescues" class="text-2xl font-bold text-[#D93636] tabular-nums mt-2 block">0</span>
-          </div>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('responders')"
+            aria-label="Available Responders — open Responder Management"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Available
               Responders</span>
             <span id="stat-available-responders" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
-          </div>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('users')"
+            aria-label="Registered Residents — open User Management"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Registered
               Residents</span>
             <span id="stat-registered-residents" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
-          </div>
+          </button>
         </div>
 
         <!-- Balanced 2-Column Operational Grid: Map & Activity Feed -->
@@ -3805,7 +3817,7 @@
   </div>
 
   <script src="./assets/js/animated-counter.js?v=20261207a"></script>
-  <script src="./assets/js/admin.js?v=20261207c"></script>
+  <script src="./assets/js/admin.js?v=20261207d"></script>
   <script src="./assets/js/admin-analytics.js?v=20261207b"></script>
   <script src="./assets/js/admin-maintenance.js?v=20261125g"></script>
 </body>

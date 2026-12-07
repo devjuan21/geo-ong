@@ -1288,3 +1288,41 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
     min-height: 260px !important;
   }
 }
+
+/* ==========================================================================
+   Clickable Admin Dashboard KPI Cards (Light & Dark Mode)
+   ========================================================================== */
+.gs-kpi-card {
+  cursor: pointer;
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+}
+
+.gs-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #2563EB !important;
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.10), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+}
+
+.gs-kpi-card:active {
+  transform: translateY(0) scale(0.99);
+}
+
+html.dark .gs-kpi-card:hover {
+  border-color: #60A5FA !important;
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-kpi-card {
+    transition: none;
+  }
+  .gs-kpi-card:hover,
+  .gs-kpi-card:active {
+    transform: none;
+  }
+}

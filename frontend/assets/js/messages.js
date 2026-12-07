@@ -91,15 +91,36 @@
     document.getElementById('messages-error-banner')?.classList.add('hidden');
   }
 
-  function renderStatusBadge(status) {
+  function getStatusBadgeMeta(status) {
     const s = String(status || 'Active');
     if (s === 'Completed') {
-      return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">Completed</span>';
+      return {
+        label: 'Completed',
+        classes: 'bg-slate-100 text-slate-700 border-slate-200'
+      };
     }
     if (s === 'Closed') {
-      return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">Closed</span>';
+      return {
+        label: 'Closed',
+        classes: 'bg-red-50 text-red-700 border-red-200'
+      };
     }
-    return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Active</span>';
+    return {
+      label: 'Active',
+      classes: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    };
+  }
+
+  function renderStatusBadge(status) {
+    const meta = getStatusBadgeMeta(status);
+    return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${meta.classes}">${meta.label}</span>`;
+  }
+
+  function applyThreadStatusBadge(el, status) {
+    if (!el) return;
+    const meta = getStatusBadgeMeta(status);
+    el.textContent = meta.label;
+    el.className = `inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap flex-shrink-0 ${meta.classes}`;
   }
 
   function syncUnreadHeaderBadges() {
@@ -160,6 +181,7 @@
       const targetPage = fromSource === 'rescue-requests' ? 'rescue-requests.html' : 'report-rescue.html';
       returnBtn.href = openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage;
       returnBtn.classList.remove('hidden');
+      returnBtn.classList.add('inline-flex');
     }
 
     if (reqConvId) {
@@ -450,6 +472,7 @@
     const labelEl = document.getElementById('thread-archive-btn-label');
     if (!btn || !labelEl || !conv) return;
     btn.classList.remove('hidden');
+    btn.classList.add('inline-flex');
     const isArch = Boolean(conv.isArchived);
     labelEl.textContent = isArch ? 'Unarchive' : 'Archive';
     btn.title = isArch ? 'Restore to active chats' : 'Archive conversation';
@@ -925,9 +948,7 @@
 
     const statusBadge = document.getElementById('thread-status-badge');
     if (statusBadge) {
-      statusBadge.outerHTML = `<span id="thread-status-badge">${renderStatusBadge(
-        conv.conversationStatus
-      )}</span>`;
+      applyThreadStatusBadge(statusBadge, conv.conversationStatus);
     }
 
     const subText =

@@ -406,12 +406,6 @@ function renderFilteredAssignments() {
               <span>${a.peopleCountDisplay || (a.peopleCountCategory === 'more_than_10' ? 'More than 10' : a.peopleCountCategory === 'unknown' || !a.peopleCount ? 'Unknown' : `${a.peopleCount} ${a.peopleCount > 1 ? 'People Trapped' : 'Person Trapped'}`)}</span>
             </div>
           ` : ''}
-          ${a.dispatchInstructions ? `
-            <div class="mt-2.5 p-2.5 bg-slate-50 rounded-md border border-slate-200 text-[11px] text-[#777777] flex items-start gap-2">
-              <svg class="w-3.5 h-3.5 text-[#F5B900] flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              <span class="line-clamp-2 leading-relaxed"><strong class="text-[#202020] font-semibold">Dispatch Note:</strong> ${a.dispatchInstructions}</span>
-            </div>
-          ` : ''}
         </div>
 
         <div class="pt-2.5 border-t border-slate-200 flex items-center justify-between text-xs text-[#777777]">

@@ -210,12 +210,6 @@ function renderActiveAssignments(assignments) {
               <span>${a.peopleCount} ${a.peopleCount > 1 ? 'People Trapped' : 'Person Trapped'}</span>
             </div>
           ` : ''}
-          ${a.dispatchInstructions ? `
-            <div class="mt-1.5 px-2.5 py-2 bg-slate-50 rounded-md border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
-              <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5"></i>
-              <span class="line-clamp-2 leading-relaxed"><strong class="text-slate-900 font-semibold">Dispatch Note:</strong> ${a.dispatchInstructions}</span>
-            </div>
-          ` : ''}
         </div>
 
         <!-- Footer: Assigned Time & Action -->

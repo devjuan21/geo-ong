@@ -19,6 +19,7 @@
     isLoadingList: false,
     isLoadingThread: false,
     isLoadingOlder: false,
+    detailsReturnContext: null,
   };
 
   let listFetchSeq = 0;
@@ -176,13 +177,25 @@
     const reqRescueId = params.get('rescueId');
     const fromSource = params.get('from');
     const openRef = params.get('openRef');
-    const returnBtn = document.getElementById('thread-return-details-btn');
-    if (returnBtn && (fromSource === 'report-rescue' || fromSource === 'rescue-requests')) {
-      const targetPage = fromSource === 'rescue-requests' ? 'rescue-requests.html' : 'report-rescue.html';
-      returnBtn.href = openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage;
-      returnBtn.classList.remove('hidden');
-      returnBtn.classList.add('inline-flex');
+    if (fromSource === 'report-rescue' || fromSource === 'rescue-requests' || fromSource === 'reports' || fromSource === 'index') {
+      const targetPage = fromSource === 'rescue-requests'
+        ? 'rescue-requests.html'
+        : fromSource === 'reports'
+          ? 'reports.html'
+          : fromSource === 'index'
+            ? 'index.html'
+            : 'report-rescue.html';
+      state.detailsReturnContext = {
+        fromSource,
+        openRef: openRef || '',
+        targetConvId: reqConvId ? Number(reqConvId) : null,
+        targetRescueId: reqRescueId ? Number(reqRescueId) : null,
+        href: openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage,
+      };
+    } else {
+      state.detailsReturnContext = null;
     }
+    syncThreadBackNavigation(null);
 
     if (reqConvId) {
       const targetId = Number(reqConvId);
@@ -465,6 +478,42 @@
 
   function closeArchiveDrawer() {
     document.getElementById('messages-archive-drawer')?.classList.add('hidden');
+  }
+
+  function isDetailsContextActiveFor(conv) {
+    const ctx = state.detailsReturnContext;
+    if (!ctx || !conv) return false;
+    if (ctx.targetConvId && Number(conv.id) === ctx.targetConvId) return true;
+    if (ctx.targetRescueId && Number(conv.rescueId) === ctx.targetRescueId) return true;
+    if (ctx.openRef && String(conv.rescueReference || '').toLowerCase() === ctx.openRef.trim().toLowerCase()) return true;
+    return !ctx.targetConvId && !ctx.targetRescueId && !ctx.openRef;
+  }
+
+  function syncThreadBackNavigation(conv) {
+    const returnBtn = document.getElementById('thread-return-details-btn');
+    const backListBtn = document.getElementById('thread-back-list-btn');
+    const useDetailsBack = isDetailsContextActiveFor(conv);
+
+    if (returnBtn) {
+      if (useDetailsBack && state.detailsReturnContext) {
+        returnBtn.href = state.detailsReturnContext.href;
+        returnBtn.classList.remove('hidden');
+        returnBtn.classList.add('inline-flex');
+      } else {
+        returnBtn.classList.add('hidden');
+        returnBtn.classList.remove('inline-flex');
+      }
+    }
+
+    if (backListBtn) {
+      if (useDetailsBack) {
+        backListBtn.classList.add('hidden');
+        backListBtn.classList.remove('inline-flex', 'lg:hidden');
+      } else {
+        backListBtn.classList.remove('hidden');
+        backListBtn.classList.add('lg:hidden', 'inline-flex');
+      }
+    }
   }
 
   function updateThreadArchiveButton(conv) {
@@ -958,6 +1007,7 @@
             conv.rescueAddress ? ` • ${conv.rescueAddress}` : ''
           }`;
     document.getElementById('thread-participant-sub').textContent = subText;
+    syncThreadBackNavigation(conv);
     updateThreadArchiveButton(conv);
 
     const inputEl = document.getElementById('messages-compose-input');

@@ -923,10 +923,17 @@ html.dark #analytics-drilldown-modal button:disabled {
 }
 
 html.dark #analytics-daily-tooltip,
-html.dark #analytics-monthly-stacked-tooltip {
+html.dark #analytics-monthly-stacked-tooltip,
+html.dark .gs-doughnut-tooltip {
   background-color: #0B1220 !important;
   color: #F1F5F9 !important;
   border: 1px solid var(--md-sys-color-outline) !important;
+  box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark .gs-doughnut-legend-item.is-selected {
+  background-color: rgba(245, 185, 0, 0.16) !important;
+  border-color: #F5B900 !important;
 }
 
 html.dark #section-analytics .hover\:ring-\[\#0f172a\]:hover {

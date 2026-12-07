@@ -1050,12 +1050,23 @@
       const elResp = document.getElementById('stat-available-responders');
       const elResidents = document.getElementById('stat-registered-residents');
 
-      if (elTotal) elTotal.textContent = Number(s.totalReports || 0).toLocaleString();
-      if (elPending) elPending.textContent = Number(s.pendingReview || 0).toLocaleString();
-      if (elVerified) elVerified.textContent = Number(s.verifiedIncidents || 0).toLocaleString();
-      if (elActive) elActive.textContent = Number(s.activeRescues || 0).toLocaleString();
-      if (elResp) elResp.textContent = Number(s.availableResponders || 0).toLocaleString();
-      if (elResidents) elResidents.textContent = Number(s.registeredResidents || s.residentsCount || 0).toLocaleString();
+      if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+        window.GeoSafeCounter.animateGroup([
+          { el: elTotal, value: Number(s.totalReports || 0) },
+          { el: elPending, value: Number(s.pendingReview || 0) },
+          { el: elVerified, value: Number(s.verifiedIncidents || 0) },
+          { el: elActive, value: Number(s.activeRescues || 0) },
+          { el: elResp, value: Number(s.availableResponders || 0) },
+          { el: elResidents, value: Number(s.registeredResidents || s.residentsCount || 0) },
+        ]);
+      } else {
+        if (elTotal) elTotal.textContent = Number(s.totalReports || 0).toLocaleString();
+        if (elPending) elPending.textContent = Number(s.pendingReview || 0).toLocaleString();
+        if (elVerified) elVerified.textContent = Number(s.verifiedIncidents || 0).toLocaleString();
+        if (elActive) elActive.textContent = Number(s.activeRescues || 0).toLocaleString();
+        if (elResp) elResp.textContent = Number(s.availableResponders || 0).toLocaleString();
+        if (elResidents) elResidents.textContent = Number(s.registeredResidents || s.residentsCount || 0).toLocaleString();
+      }
 
       // Update Pending Badge in sidebar
       const navBadge = document.getElementById('nav-pending-badge');
@@ -2253,10 +2264,19 @@
         activeDispatches += Number(r.activeAssignmentsCount || 0);
       });
 
-      document.getElementById('stat-resp-total').textContent = state.responders.items.length;
-      document.getElementById('stat-resp-onduty').textContent = onDuty;
-      document.getElementById('stat-resp-offduty').textContent = offDuty;
-      document.getElementById('stat-resp-active').textContent = activeDispatches;
+      if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+        window.GeoSafeCounter.animateGroup([
+          { el: document.getElementById('stat-resp-total'), value: state.responders.items.length },
+          { el: document.getElementById('stat-resp-onduty'), value: onDuty },
+          { el: document.getElementById('stat-resp-offduty'), value: offDuty },
+          { el: document.getElementById('stat-resp-active'), value: activeDispatches },
+        ]);
+      } else {
+        document.getElementById('stat-resp-total').textContent = state.responders.items.length;
+        document.getElementById('stat-resp-onduty').textContent = onDuty;
+        document.getElementById('stat-resp-offduty').textContent = offDuty;
+        document.getElementById('stat-resp-active').textContent = activeDispatches;
+      }
 
       if (emptyEl) {
         emptyEl.classList.toggle('hidden', state.responders.items.length > 0);
@@ -4338,10 +4358,12 @@
       state.analytics.data = data;
 
       const sum = data.summary || {};
-      document.getElementById('analytics-total-reports').textContent = Number(sum.totalReports || 0).toLocaleString();
-      document.getElementById('analytics-total-rescues').textContent = Number(sum.totalRescues || 0).toLocaleString();
-      document.getElementById('analytics-total-events').textContent = Number(sum.totalEvents || 0).toLocaleString();
-      document.getElementById('analytics-active-assignments').textContent = Number(sum.activeAssignments || 0).toLocaleString();
+      if (!window.GeoSafeAnalytics || typeof window.GeoSafeAnalytics.renderFromData !== 'function') {
+        document.getElementById('analytics-total-reports').textContent = Number(sum.totalReports || 0).toLocaleString();
+        document.getElementById('analytics-total-rescues').textContent = Number(sum.totalRescues || 0).toLocaleString();
+        document.getElementById('analytics-total-events').textContent = Number(sum.totalEvents || 0).toLocaleString();
+        document.getElementById('analytics-active-assignments').textContent = Number(sum.activeAssignments || 0).toLocaleString();
+      }
 
       const dist = data.categoryDistribution || {
         totalReports: Number(sum.totalReports || 0),

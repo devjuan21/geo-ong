@@ -144,10 +144,19 @@ function renderStatistics(stats) {
   const progressEl = document.getElementById('stat-progress');
   const completedEl = document.getElementById('stat-completed');
 
-  if (activeEl) activeEl.textContent = stats.active || 0;
-  if (pendingEl) pendingEl.textContent = stats.pending || 0;
-  if (progressEl) progressEl.textContent = stats.inProgress || 0;
-  if (completedEl) completedEl.textContent = stats.completed || 0;
+  if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+    window.GeoSafeCounter.animateGroup([
+      { el: activeEl, value: Number(stats.active || 0) },
+      { el: pendingEl, value: Number(stats.pending || 0) },
+      { el: progressEl, value: Number(stats.inProgress || 0) },
+      { el: completedEl, value: Number(stats.completed || 0) },
+    ]);
+  } else {
+    if (activeEl) activeEl.textContent = stats.active || 0;
+    if (pendingEl) pendingEl.textContent = stats.pending || 0;
+    if (progressEl) progressEl.textContent = stats.inProgress || 0;
+    if (completedEl) completedEl.textContent = stats.completed || 0;
+  }
 }
 
 function renderActiveAssignments(assignments) {

@@ -107,23 +107,48 @@
 
   function renderOperationalSummary(data) {
     const sum = data.summary || {};
-    const set = (id, v) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = v;
-    };
-    set('analytics-total-reports', fmtNum(sum.totalIncidents ?? sum.totalReports));
-    set('analytics-total-rescues', fmtNum(sum.totalRescues));
-    set('analytics-total-events', fmtNum(sum.totalOperations ?? sum.totalEvents));
-    set('analytics-active-assignments', fmtNum(sum.activeDispatches ?? sum.activeAssignments));
-    set('analytics-completed-operations', fmtNum(sum.completedOperations));
-    set('analytics-pending-reports', fmtNum(sum.pendingReports));
-    set('analytics-unclaimed-requests', fmtNum(sum.unclaimedRequests));
+    const avgSample = Number(sum.avgResponseSampleSize || 0);
+    const avgRaw = sum.avgResponseTimeMinutes;
+    const avgNum = avgRaw !== null && avgRaw !== undefined && avgSample > 0 && Number.isFinite(Number(avgRaw))
+      ? Number(avgRaw)
+      : null;
 
-    const avgEl = document.getElementById('analytics-avg-response-kpi');
-    if (avgEl) {
-      avgEl.textContent = sum.avgResponseSampleSize
-        ? `${fmtMin(sum.avgResponseTimeMinutes, sum.avgResponseSampleSize)} (n=${sum.avgResponseSampleSize})`
-        : '—';
+    const avgFormatter = (val) => `${fmtMin(val, avgSample)} (n=${avgSample})`;
+
+    if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+      window.GeoSafeCounter.animateGroup([
+        { el: document.getElementById('analytics-total-reports'), value: Number(sum.totalIncidents ?? sum.totalReports ?? 0) },
+        { el: document.getElementById('analytics-total-rescues'), value: Number(sum.totalRescues ?? 0) },
+        { el: document.getElementById('analytics-total-events'), value: Number(sum.totalOperations ?? sum.totalEvents ?? 0) },
+        { el: document.getElementById('analytics-active-assignments'), value: Number(sum.activeDispatches ?? sum.activeAssignments ?? 0) },
+        { el: document.getElementById('analytics-completed-operations'), value: Number(sum.completedOperations ?? 0) },
+        { el: document.getElementById('analytics-pending-reports'), value: Number(sum.pendingReports ?? 0) },
+        { el: document.getElementById('analytics-unclaimed-requests'), value: Number(sum.unclaimedRequests ?? 0) },
+        {
+          el: document.getElementById('analytics-avg-response-kpi'),
+          value: avgNum,
+          decimals: 1,
+          emptyText: '—',
+          formatter: avgFormatter,
+        },
+      ]);
+    } else {
+      const set = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+      set('analytics-total-reports', fmtNum(sum.totalIncidents ?? sum.totalReports));
+      set('analytics-total-rescues', fmtNum(sum.totalRescues));
+      set('analytics-total-events', fmtNum(sum.totalOperations ?? sum.totalEvents));
+      set('analytics-active-assignments', fmtNum(sum.activeDispatches ?? sum.activeAssignments));
+      set('analytics-completed-operations', fmtNum(sum.completedOperations));
+      set('analytics-pending-reports', fmtNum(sum.pendingReports));
+      set('analytics-unclaimed-requests', fmtNum(sum.unclaimedRequests));
+
+      const avgEl = document.getElementById('analytics-avg-response-kpi');
+      if (avgEl) {
+        avgEl.textContent = avgNum !== null ? avgFormatter(avgNum) : '—';
+      }
     }
 
     const prevBadge = document.getElementById('analytics-prev-period-badge');
@@ -263,10 +288,19 @@
       const el = document.getElementById(id);
       if (el) el.textContent = fmtNum(v);
     };
-    set('rescue-stat-completed', cvc.completed);
-    set('rescue-stat-cancelled', cvc.cancelled);
-    set('rescue-stat-unclaimed', cvc.pendingUnclaimed);
-    set('rescue-stat-active', cvc.acceptedOnScene);
+    if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+      window.GeoSafeCounter.animateGroup([
+        { el: document.getElementById('rescue-stat-completed'), value: Number(cvc.completed ?? 0) },
+        { el: document.getElementById('rescue-stat-cancelled'), value: Number(cvc.cancelled ?? 0) },
+        { el: document.getElementById('rescue-stat-unclaimed'), value: Number(cvc.pendingUnclaimed ?? 0) },
+        { el: document.getElementById('rescue-stat-active'), value: Number(cvc.acceptedOnScene ?? 0) },
+      ]);
+    } else {
+      set('rescue-stat-completed', cvc.completed);
+      set('rescue-stat-cancelled', cvc.cancelled);
+      set('rescue-stat-unclaimed', cvc.pendingUnclaimed);
+      set('rescue-stat-active', cvc.acceptedOnScene);
+    }
 
     const peopleBadge = document.getElementById('analytics-rescue-people-badge');
     if (peopleBadge) {

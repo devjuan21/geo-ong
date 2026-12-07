@@ -263,6 +263,9 @@ window.switchActionTab = function (tab) {
   const sectionRescue = document.getElementById('section-rescue');
 
   if (tab === 'rescue') {
+    if (window.GeoSafeUI && typeof window.GeoSafeUI.setActiveNavItem === 'function') {
+      window.GeoSafeUI.setActiveNavItem('request-rescue');
+    }
     loadDynamicRescueCategories();
     if (btnReport) btnReport.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white/70 border border-slate-200 text-left transition-all hover:border-[#F5B900] flex items-center justify-between gap-3 focus:outline-none';
     if (btnRescue) btnRescue.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white border-2 border-[#D93636] shadow-subtle ring-2 ring-[#FFC2C2] text-left transition-all flex items-center justify-between gap-3 focus:outline-none';
@@ -278,6 +281,9 @@ window.switchActionTab = function (tab) {
       }
     }, 150);
   } else {
+    if (window.GeoSafeUI && typeof window.GeoSafeUI.setActiveNavItem === 'function') {
+      window.GeoSafeUI.setActiveNavItem('report-incident');
+    }
     loadDynamicIncidentCategories();
     if (btnReport) btnReport.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white border-2 border-[#F5B900] shadow-subtle text-left transition-all flex items-center justify-between gap-3 focus:outline-none';
     if (btnRescue) btnRescue.className = 'w-full p-3.5 sm:p-4 rounded-lg bg-white/70 border border-slate-200 text-left transition-all hover:border-[#D93636] flex items-center justify-between gap-3 focus:outline-none';

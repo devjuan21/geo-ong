@@ -17,43 +17,72 @@
  */
 
 const GeoSafeUI = {
-  // Exactly 4 Primary Navigation Items
+  // Organized Resident Navigation (7 prioritized destinations across 4 logical groups)
   navItems: [
     {
       id: 'home',
+      group: 'Overview',
       label: 'Home',
       shortLabel: 'Home',
       href: 'index.html',
-      icon: 'home'
+      icon: 'home',
+      showInBottomNav: true
     },
     {
       id: 'evacuation-routes',
-      label: 'Evacuation Routes',
-      shortLabel: 'Evacuation',
+      group: 'Overview',
+      label: 'Map',
+      shortLabel: 'Map',
       href: 'evacuation-routes.html',
-      icon: 'map-route'
+      icon: 'map-route',
+      showInBottomNav: true
     },
     {
-      id: 'report-rescue',
-      label: 'Report / Rescue',
-      shortLabel: 'Report / Rescue',
-      href: 'report-rescue.html',
+      id: 'request-rescue',
+      group: 'Emergency',
+      label: 'Request Rescue',
+      shortLabel: 'Rescue',
+      href: 'report-rescue.html?action=rescue',
+      icon: 'life-buoy',
+      isEmergencyAction: true,
+      showInBottomNav: true
+    },
+    {
+      id: 'report-incident',
+      group: 'Emergency',
+      label: 'Report Incident',
+      shortLabel: 'Report',
+      href: 'report-rescue.html?action=report',
       icon: 'alert-triangle',
-      isEmergencyAction: true
-    },
-    {
-      id: 'hazard-alerts',
-      label: 'Hazard Alerts',
-      shortLabel: 'Alerts',
-      href: 'hazard-alerts.html',
-      icon: 'bell'
+      isIncidentAction: true,
+      showInBottomNav: true
     },
     {
       id: 'messages',
+      group: 'Updates',
       label: 'Messages',
       shortLabel: 'Messages',
       href: 'messages.html',
-      icon: 'message-square'
+      icon: 'message-square',
+      showInBottomNav: true
+    },
+    {
+      id: 'hazard-alerts',
+      group: 'Updates',
+      label: 'Alerts',
+      shortLabel: 'Alerts',
+      href: 'hazard-alerts.html',
+      icon: 'bell',
+      showInBottomNav: false
+    },
+    {
+      id: 'profile',
+      group: 'Account',
+      label: 'Profile',
+      shortLabel: 'Profile',
+      href: 'profile.html',
+      icon: 'user',
+      showInBottomNav: false
     }
   ],
 
@@ -77,7 +106,9 @@ const GeoSafeUI = {
       'file-text': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>`,
       'alert-circle': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"></circle><line x1="12" y1="8" x2="12" y2="12" stroke-width="2" stroke-linecap="round"></line><line x1="12" y1="16" x2="12.01" y2="16" stroke-width="2" stroke-linecap="round"></line></svg>`,
       'check-circle': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`,
-      'radio': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" stroke-width="2"></circle><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"></path></svg>`
+      'radio': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" stroke-width="2"></circle><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"></path></svg>`,
+      'user': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>`,
+      'menu': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>`
     };
     return icons[name] || '';
   },
@@ -88,28 +119,86 @@ const GeoSafeUI = {
    * @returns {string}
    */
   resolveActivePageId(explicitId) {
-    if (explicitId && this.navItems.some(item => item.id === explicitId)) {
-      return explicitId;
-    }
     if (typeof window !== 'undefined' && window.location) {
       const path = (window.location.pathname || '').toLowerCase();
+      const params = new URLSearchParams(window.location.search || '');
+      const actionParam = (params.get('action') || params.get('tab') || '').toLowerCase();
+
       if (path.includes('evacuation-routes') || path.includes('evacuation')) {
         return 'evacuation-routes';
       }
-      if (path.includes('report-rescue') || path.includes('report') || path.includes('rescue')) {
-        return 'report-rescue';
+      if (path.includes('rescue-requests')) {
+        return 'request-rescue';
       }
-      if (path.includes('hazard-alerts') || path.includes('alert')) {
+      if (path.includes('report-rescue') || path.includes('report') || path.includes('rescue')) {
+        return actionParam === 'rescue' ? 'request-rescue' : 'report-incident';
+      }
+      if (path.includes('hazard-alerts') || path.includes('notifications') || path.includes('alert')) {
         return 'hazard-alerts';
       }
       if (path.includes('message')) {
         return 'messages';
       }
+      if (path.includes('profile') || path.includes('settings')) {
+        return 'profile';
+      }
       if (path.includes('index') || path.endsWith('/') || path === '') {
         return 'home';
       }
     }
+    if (explicitId && this.navItems.some(item => item.id === explicitId)) {
+      return explicitId;
+    }
     return explicitId || 'home';
+  },
+
+  isDesktopSidebarCollapsed() {
+    try {
+      return localStorage.getItem('geosafe_resident_sidebar_collapsed') === 'true';
+    } catch (_) {
+      return false;
+    }
+  },
+
+  toggleDesktopSidebar() {
+    if (!document.body) return;
+    const nextCollapsed = !document.body.classList.contains('gs-res-sidebar-collapsed');
+    document.body.classList.toggle('gs-res-sidebar-collapsed', nextCollapsed);
+    try {
+      localStorage.setItem('geosafe_resident_sidebar_collapsed', String(nextCollapsed));
+    } catch (_) {}
+    const btn = document.getElementById('resident-sidebar-toggle-btn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!nextCollapsed));
+      btn.setAttribute('title', nextCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    }
+  },
+
+  openMobileDrawer() {
+    const drawer = document.getElementById('resident-mobile-drawer');
+    const backdrop = document.getElementById('resident-mobile-drawer-backdrop');
+    if (backdrop) backdrop.classList.remove('hidden');
+    if (drawer) {
+      drawer.classList.remove('hidden');
+      requestAnimationFrame(() => drawer.classList.remove('-translate-x-full'));
+    }
+  },
+
+  closeMobileDrawer() {
+    const drawer = document.getElementById('resident-mobile-drawer');
+    const backdrop = document.getElementById('resident-mobile-drawer-backdrop');
+    if (drawer) {
+      drawer.classList.add('-translate-x-full');
+      setTimeout(() => drawer.classList.add('hidden'), 220);
+    }
+    if (backdrop) backdrop.classList.add('hidden');
+  },
+
+  setActiveNavItem(activeId) {
+    this.activePageId = activeId;
+    this.renderDesktopSidebar(activeId);
+    this.renderMobileBottomNav(activeId);
+    this.renderMobileDrawer(activeId);
   },
 
   /**
@@ -126,13 +215,15 @@ const GeoSafeUI = {
     // Ensure body has resident layout styling for wide desktop sidebar offset
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.add('resident-layout');
+      document.body.classList.toggle('gs-res-sidebar-collapsed', this.isDesktopSidebarCollapsed());
     }
 
-    const resolvedActiveId = this.resolveActivePageId(activePageId);
+    const resolvedActiveId = this.resolveActivePageId(activeId);
     this.activePageId = resolvedActiveId;
     this.renderDesktopSidebar(resolvedActiveId);
     this.renderTopNav(resolvedActiveId);
     this.renderMobileBottomNav(resolvedActiveId);
+    this.renderMobileDrawer(resolvedActiveId);
     this.renderOfflineBanner();
     this.setupToastContainer();
     this.renderNotificationsModal();
@@ -156,7 +247,7 @@ const GeoSafeUI = {
 
   /**
    * Render Desktop Fixed Vertical Sidebar (>= 1024px)
-   * Strictly 4 Primary Navigation Items with 240px width (w-60).
+   * Collapsible (240px <-> 76px) with logically grouped Resident sections.
    */
   renderDesktopSidebar(activeId) {
     let sidebarContainer = document.getElementById('resident-desktop-sidebar');
@@ -166,29 +257,125 @@ const GeoSafeUI = {
       document.body.prepend(sidebarContainer);
     }
 
-    sidebarContainer.className = 'hidden lg:flex fixed top-0 bottom-0 left-0 z-40 w-60 bg-[#101D35] border-r border-slate-800/80 text-white flex-col justify-between select-none transition-all';
+    sidebarContainer.className = 'hidden lg:flex fixed top-0 bottom-0 left-0 z-40 w-60 bg-[#101D35] border-r border-slate-800/80 text-white flex-col justify-between select-none transition-all duration-200';
+    sidebarContainer.setAttribute('aria-label', 'Resident Portal Navigation');
 
-    const sidebarNavHtml = this.navItems.map(item => {
-      const isActive = item.id === activeId;
-      const isEmergency = Boolean(item.isEmergencyAction);
-      let itemClasses = 'text-slate-300 hover:text-white hover:bg-white/10 font-medium';
-      let iconClasses = 'text-slate-400';
+    const groups = ['Overview', 'Emergency', 'Updates', 'Account'];
+    const groupedHtml = groups.map((groupName) => {
+      const items = this.navItems.filter((item) => item.group === groupName);
+      if (!items.length) return '';
 
-      if (isActive && isEmergency) {
-        itemClasses = 'bg-[#DC2626] text-white font-semibold shadow-sm';
-        iconClasses = 'text-white';
-      } else if (isActive) {
-        itemClasses = 'bg-[#2563EB] text-white font-semibold shadow-sm';
-        iconClasses = 'text-white';
-      } else if (isEmergency) {
-        itemClasses = 'text-red-200 hover:text-white hover:bg-[#DC2626]/20 border border-red-500/25 font-medium';
-        iconClasses = 'text-red-400';
-      }
+      const linksHtml = items.map((item) => {
+        const isActive = item.id === activeId;
+        const isEmergency = Boolean(item.isEmergencyAction);
+        const isIncident = Boolean(item.isIncidentAction);
+        let itemClasses = 'text-slate-300 hover:text-white hover:bg-white/10 font-medium';
+        let iconClasses = 'text-slate-400';
+
+        if (isActive && isEmergency) {
+          itemClasses = 'bg-[#DC2626] text-white font-semibold shadow-sm';
+          iconClasses = 'text-white';
+        } else if (isActive && isIncident) {
+          itemClasses = 'bg-[#F5B900] text-[#0F172A] font-semibold shadow-sm';
+          iconClasses = 'text-[#0F172A]';
+        } else if (isActive) {
+          itemClasses = 'bg-[#2563EB] text-white font-semibold shadow-sm';
+          iconClasses = 'text-white';
+        } else if (isEmergency) {
+          itemClasses = 'text-red-200 hover:text-white hover:bg-[#DC2626]/25 border border-red-500/30 font-semibold';
+          iconClasses = 'text-red-400';
+        } else if (isIncident) {
+          itemClasses = 'text-amber-200 hover:text-white hover:bg-[#F5B900]/15 border border-amber-400/25 font-medium';
+          iconClasses = 'text-amber-300';
+        }
+
+        return `
+          <a href="${item.href}" data-nav-id="${item.id}" title="${item.label}" ${isActive ? 'aria-current="page"' : ''}
+            class="gs-res-nav-link flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] text-xs transition-colors ${itemClasses}">
+            <span class="flex items-center gap-3 min-w-0">
+              <span class="flex-shrink-0 ${iconClasses}" aria-hidden="true">${this.getIcon(item.icon, 'w-4 h-4')}</span>
+              <span class="gs-res-nav-label truncate">${item.label}</span>
+            </span>
+            ${item.id === 'messages' ? '<span data-nav-unread="messages" class="hidden px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#DC2626] text-white leading-none gs-tabular">0</span>' : ''}
+          </a>
+        `;
+      }).join('');
 
       return `
-        <a href="${item.href}" data-nav-id="${item.id}" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] text-xs transition-colors ${itemClasses}">
+        <div class="space-y-1">
+          <div class="gs-res-group-label px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+            ${groupName}
+          </div>
+          ${linksHtml}
+        </div>
+      `;
+    }).join('');
+
+    sidebarContainer.innerHTML = `
+      <!-- Top: Logo & Branding -->
+      <div class="gs-res-brand-wrap h-14 flex items-center px-4 border-b border-white/10 gap-2.5 flex-shrink-0">
+        <a href="index.html" class="flex items-center gap-2.5 group min-w-0" title="GeoSafe Home">
+          <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/20" style="border-radius: 50%;">
+          <div class="gs-res-brand-text min-w-0">
+            <span class="gs-brand-nav font-bold text-sm tracking-tight text-white block leading-tight">GeoSafe</span>
+            <span class="text-[10px] text-slate-400 font-medium block leading-tight truncate">Barangay Bayanan</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Center: Grouped Navigation Items -->
+      <nav class="flex-1 px-3 py-3 space-y-2 overflow-y-auto custom-scrollbar" aria-label="Primary Sidebar Navigation">
+        ${groupedHtml}
+      </nav>
+
+      <!-- Bottom: SafeZone Status Footer -->
+      <div class="p-3 border-t border-white/10 flex-shrink-0">
+        <div class="gs-res-footer-wrap flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] bg-white/5 border border-white/10" title="Barangay Bayanan — SafeZone Active">
+          <div class="w-2 h-2 rounded-full bg-[#0D9488] flex-shrink-0 ring-2 ring-[#0D9488]/30"></div>
+          <div class="gs-res-footer-text min-w-0">
+            <span class="block text-xs font-semibold text-white truncate">Barangay Bayanan</span>
+            <span class="block text-[10px] text-teal-300 font-medium">SafeZone Active</span>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderMobileDrawer(activeId) {
+    let backdrop = document.getElementById('resident-mobile-drawer-backdrop');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'resident-mobile-drawer-backdrop';
+      backdrop.className = 'hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs lg:hidden';
+      backdrop.onclick = () => this.closeMobileDrawer();
+      document.body.appendChild(backdrop);
+    }
+
+    let drawer = document.getElementById('resident-mobile-drawer');
+    if (!drawer) {
+      drawer = document.createElement('aside');
+      drawer.id = 'resident-mobile-drawer';
+      drawer.className = 'hidden fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[85vw] bg-[#101D35] text-white border-r border-white/10 flex flex-col justify-between transform -translate-x-full transition-transform duration-200 lg:hidden';
+      drawer.setAttribute('aria-label', 'Mobile Resident Menu');
+      document.body.appendChild(drawer);
+    }
+
+    const linksHtml = this.navItems.map((item) => {
+      const isActive = item.id === activeId;
+      const isEmergency = Boolean(item.isEmergencyAction);
+      const isIncident = Boolean(item.isIncidentAction);
+      let cls = 'text-slate-200 hover:bg-white/10';
+      if (isActive && isEmergency) cls = 'bg-[#DC2626] text-white font-semibold';
+      else if (isActive && isIncident) cls = 'bg-[#F5B900] text-[#0F172A] font-semibold';
+      else if (isActive) cls = 'bg-[#2563EB] text-white font-semibold';
+      else if (isEmergency) cls = 'text-red-200 bg-[#DC2626]/20 border border-red-400/30 font-semibold';
+      else if (isIncident) cls = 'text-amber-200 bg-[#F5B900]/10 border border-amber-400/20';
+
+      return `
+        <a href="${item.href}" data-nav-id="${item.id}" onclick="GeoSafeUI.closeMobileDrawer()"
+          class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] text-sm transition-colors ${cls}">
           <span class="flex items-center gap-3 min-w-0">
-            <span class="flex-shrink-0 ${iconClasses}">${this.getIcon(item.icon, 'w-4 h-4')}</span>
+            <span class="flex-shrink-0" aria-hidden="true">${this.getIcon(item.icon, 'w-4 h-4')}</span>
             <span class="truncate">${item.label}</span>
           </span>
           ${item.id === 'messages' ? '<span data-nav-unread="messages" class="hidden px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold bg-[#DC2626] text-white leading-none gs-tabular">0</span>' : ''}
@@ -196,37 +383,27 @@ const GeoSafeUI = {
       `;
     }).join('');
 
-    sidebarContainer.innerHTML = `
-      <!-- Top: Logo & Branding -->
-      <div class="h-14 flex items-center px-4 border-b border-white/10 gap-2.5 flex-shrink-0">
-        <a href="index.html" class="flex items-center gap-2.5 group">
-          <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/20" style="border-radius: 50%;">
-          <div class="min-w-0">
-            <span class="gs-brand-nav font-bold text-sm tracking-tight text-white block leading-tight">GeoSafe</span>
-            <span class="text-[10px] text-slate-400 font-medium block leading-tight truncate">Barangay Bayanan</span>
-          </div>
+    drawer.innerHTML = `
+      <div class="h-14 flex items-center justify-between px-4 border-b border-white/10 flex-shrink-0">
+        <a href="index.html" class="flex items-center gap-2.5">
+          <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-8 h-8 rounded-full object-cover border border-white/20" style="border-radius: 50%;">
+          <span class="font-bold text-sm text-white">GeoSafe Resident</span>
         </a>
+        <button type="button" onclick="GeoSafeUI.closeMobileDrawer()" aria-label="Close navigation menu"
+          class="p-2 rounded-md text-slate-300 hover:text-white hover:bg-white/10">
+          ${this.getIcon('x', 'w-4 h-4')}
+        </button>
       </div>
-
-      <!-- Center: Navigation Items -->
-      <div class="flex-1 px-3 py-4 space-y-2 overflow-y-auto">
-        <div class="px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-          Resident Portal
-        </div>
-        <nav class="space-y-1">
-          ${sidebarNavHtml}
-        </nav>
-      </div>
-
-      <!-- Bottom: SafeZone Status Footer -->
-      <div class="p-3 border-t border-white/10 flex-shrink-0">
-        <div class="flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] bg-white/5 border border-white/10">
-          <div class="w-2 h-2 rounded-full bg-[#0D9488] flex-shrink-0 ring-2 ring-[#0D9488]/30"></div>
-          <div class="min-w-0">
-            <span class="block text-xs font-semibold text-white truncate">Barangay Bayanan</span>
-            <span class="block text-[10px] text-teal-300 font-medium">SafeZone Active</span>
-          </div>
-        </div>
+      <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto">${linksHtml}</nav>
+      <div class="p-3 border-t border-white/10 space-y-1.5 flex-shrink-0">
+        <a href="settings.html" onclick="GeoSafeUI.closeMobileDrawer()"
+          class="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10">
+          <span>Settings &amp; Preferences</span>
+        </a>
+        <button type="button" onclick="GeoSafeUI.handleLogout()"
+          class="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-semibold text-red-300 hover:text-white hover:bg-red-500/20 text-left">
+          <span>Sign Out</span>
+        </button>
       </div>
     `;
   },
@@ -243,8 +420,31 @@ const GeoSafeUI = {
         <div class="w-full px-3 sm:px-5 lg:px-6">
           <div class="flex items-center justify-between h-14 gap-2">
             
-            <!-- Left: Logo (Mobile/Tablet) & Dynamic Resident Greeting -->
+            <!-- Left: Menu/Sidebar Toggle, Logo (Mobile/Tablet) & Dynamic Resident Greeting -->
             <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <button
+                type="button"
+                id="resident-mobile-menu-btn"
+                onclick="GeoSafeUI.openMobileDrawer()"
+                class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[#172033] flex-shrink-0 transition-colors"
+                aria-label="Open navigation menu"
+                title="Menu"
+              >
+                ${this.getIcon('menu', 'w-4 h-4')}
+              </button>
+
+              <button
+                type="button"
+                id="resident-sidebar-toggle-btn"
+                onclick="GeoSafeUI.toggleDesktopSidebar()"
+                class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[#172033] flex-shrink-0 transition-colors"
+                aria-label="Toggle navigation sidebar"
+                aria-expanded="${String(!this.isDesktopSidebarCollapsed())}"
+                title="${this.isDesktopSidebarCollapsed() ? 'Expand sidebar' : 'Collapse sidebar'}"
+              >
+                ${this.getIcon('menu', 'w-4 h-4')}
+              </button>
+
               <a href="index.html" class="flex items-center gap-1.5 group flex-shrink-0 lg:hidden">
                 <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover flex-shrink-0 border border-slate-200" style="border-radius: 50%;">
                 <div class="hidden sm:block">
@@ -375,10 +575,13 @@ const GeoSafeUI = {
     }
 
     bottomNavContainer.className = 'lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#101D35] border-t border-white/10 shadow-[0_-4px_16px_rgba(16,29,53,0.18)]';
+    bottomNavContainer.setAttribute('aria-label', 'Mobile Resident Bottom Navigation');
 
-    const itemsHtml = this.navItems.map(item => {
+    const bottomItems = this.navItems.filter((item) => item.showInBottomNav);
+    const itemsHtml = bottomItems.map(item => {
       const isActive = item.id === activeId;
       const isEmergency = Boolean(item.isEmergencyAction);
+      const isIncident = Boolean(item.isIncidentAction);
       let boxClasses = 'bg-transparent hover:bg-white/10 text-slate-300';
       let iconClasses = 'text-slate-400';
       let labelClasses = 'font-medium text-slate-300';
@@ -387,20 +590,29 @@ const GeoSafeUI = {
         boxClasses = 'bg-[#DC2626] text-white shadow-sm';
         iconClasses = 'text-white';
         labelClasses = 'font-semibold text-white';
+      } else if (isActive && isIncident) {
+        boxClasses = 'bg-[#F5B900] text-[#0F172A] shadow-sm';
+        iconClasses = 'text-[#0F172A]';
+        labelClasses = 'font-semibold text-[#0F172A]';
       } else if (isActive) {
         boxClasses = 'bg-[#2563EB] text-white shadow-sm';
         iconClasses = 'text-white';
         labelClasses = 'font-semibold text-white';
       } else if (isEmergency) {
-        boxClasses = 'bg-red-500/15 hover:bg-red-500/25 text-red-200 border border-red-400/25';
+        boxClasses = 'bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/35';
         iconClasses = 'text-red-300';
         labelClasses = 'font-semibold text-red-200';
+      } else if (isIncident) {
+        boxClasses = 'bg-amber-400/10 hover:bg-amber-400/20 text-amber-200 border border-amber-400/25';
+        iconClasses = 'text-amber-300';
+        labelClasses = 'font-medium text-amber-200';
       }
 
       return `
-        <a href="${item.href}" data-nav-id="${item.id}" class="flex-1 flex items-center justify-center py-1 px-1 focus:outline-none">
-          <div class="w-full flex flex-col items-center justify-center py-1.5 px-1.5 rounded-[6px] transition-colors ${boxClasses}">
-            <span class="gs-msg-icon-wrap transition-colors ${iconClasses}">
+        <a href="${item.href}" data-nav-id="${item.id}" ${isActive ? 'aria-current="page"' : ''}
+          class="flex-1 min-w-0 flex items-center justify-center py-1 px-0.5 focus:outline-none">
+          <div class="w-full min-h-[44px] flex flex-col items-center justify-center py-1 px-1 rounded-[6px] transition-colors ${boxClasses}">
+            <span class="gs-msg-icon-wrap transition-colors ${iconClasses}" aria-hidden="true">
               ${this.getIcon(item.icon, 'w-5 h-5')}
               ${item.id === 'messages' ? '<span data-nav-unread="messages" class="gs-msg-badge hidden">0</span>' : ''}
             </span>
@@ -413,7 +625,7 @@ const GeoSafeUI = {
     }).join('');
 
     bottomNavContainer.innerHTML = `
-      <div class="max-w-md mx-auto flex items-center justify-around h-16 px-2 safe-area-bottom">
+      <div class="max-w-lg mx-auto flex items-center justify-around h-16 px-1.5 safe-area-bottom">
         ${itemsHtml}
       </div>
     `;

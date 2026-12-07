@@ -1011,3 +1011,181 @@ html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+/* ==========================================================================
+   Dedicated Print Stylesheet — Admin Reports & Analytics (A4 Clean White)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm 11mm 14mm 11mm;
+}
+
+@media print {
+  html,
+  html.dark,
+  body,
+  html.dark body {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide screen-only navigation, headers, modals, and interactive controls */
+  #admin-sidebar,
+  #admin-layout-wrapper > header,
+  #admin-loading,
+  #admin-unauthorized,
+  #analytics-drilldown-modal,
+  #maintenance-modal,
+  #gs-toast-container,
+  .gs-print-hide {
+    display: none !important;
+  }
+
+  #admin-layout-wrapper {
+    padding-left: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+  }
+
+  #admin-layout-wrapper > main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Reset Dark Mode surfaces & text back to crisp white/dark-ink for print */
+  html.dark #section-analytics,
+  html.dark #section-analytics .bg-white,
+  html.dark #section-analytics .bg-slate-50,
+  html.dark #section-analytics .bg-slate-50\/70,
+  html.dark #section-analytics .bg-slate-100 {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  html.dark #section-analytics .bg-emerald-50 { background-color: #ECFDF5 !important; }
+  html.dark #section-analytics .bg-amber-50 { background-color: #FFFBEB !important; }
+  html.dark #section-analytics .bg-blue-50 { background-color: #EFF6FF !important; }
+
+  html.dark #section-analytics .text-\[\#0f172a\],
+  html.dark #section-analytics .text-\[\#0F172A\],
+  html.dark #section-analytics .text-\[\#1e293b\],
+  html.dark #section-analytics .text-slate-900,
+  html.dark #section-analytics .text-slate-800,
+  html.dark #section-analytics .text-slate-700 {
+    color: #0F172A !important;
+  }
+
+  html.dark #section-analytics .text-slate-600,
+  html.dark #section-analytics .text-slate-500 {
+    color: #475569 !important;
+  }
+
+  html.dark #section-analytics .text-emerald-700,
+  html.dark #section-analytics .text-emerald-800 { color: #047857 !important; }
+  html.dark #section-analytics .text-amber-700,
+  html.dark #section-analytics .text-amber-800,
+  html.dark #section-analytics .text-amber-600 { color: #B45309 !important; }
+  html.dark #section-analytics .text-\[\#b91c1c\],
+  html.dark #section-analytics .text-\[\#D93636\] { color: #B91C1C !important; }
+  html.dark #section-analytics .text-\[\#0A58CA\],
+  html.dark #section-analytics .text-\[\#164579\] { color: #164579 !important; }
+
+  html.dark #section-analytics .border-slate-200,
+  html.dark #section-analytics .border-slate-300,
+  html.dark #section-analytics .border-slate-100 {
+    border-color: #CBD5E1 !important;
+  }
+
+  /* SVG Charts: crisp dark labels & subtle gridlines on white paper */
+  html.dark #section-analytics svg text[fill="#0f172a"],
+  html.dark #section-analytics svg text[fill="#0F172A"] { fill: #0F172A !important; }
+  html.dark #section-analytics svg text[fill="#334155"],
+  html.dark #section-analytics svg text[fill="#475569"] { fill: #334155 !important; }
+  html.dark #section-analytics svg text[fill="#64748b"],
+  html.dark #section-analytics svg text[fill="#64748B"],
+  html.dark #section-analytics svg text[fill="#94A3B8"] { fill: #64748B !important; }
+  html.dark #section-analytics svg line[stroke="#e2e8f0"],
+  html.dark #section-analytics svg line[stroke="#E2E8F0"] { stroke: #E2E8F0 !important; }
+  html.dark #section-analytics svg line[stroke="#cbd5e1"],
+  html.dark #section-analytics svg line[stroke="#94a3b8"],
+  html.dark #section-analytics svg line[stroke="#94A3B8"] { stroke: #94A3B8 !important; }
+  html.dark #section-analytics svg rect[stroke="#FFFFFF"] { stroke: #FFFFFF !important; }
+
+  /* Show dedicated print header & footer */
+  #analytics-print-header {
+    display: block !important;
+  }
+  #analytics-print-footer {
+    display: flex !important;
+  }
+
+  /* KPI Grid: 4 columns x 2 rows on A4 */
+  #section-analytics > .grid.lg\:grid-cols-8 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  /* Prevent clipping & unwanted mid-card splits */
+  #section-analytics > div,
+  #analytics-daily-chart-card,
+  #analytics-category-doughnut-card,
+  #analytics-monthly-stacked-card {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #section-analytics .overflow-x-auto,
+  #section-analytics .overflow-hidden {
+    overflow: visible !important;
+  }
+
+  #analytics-daily-bar-chart,
+  #analytics-monthly-stacked-chart {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  #section-analytics svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  #section-analytics h1,
+  #section-analytics h2,
+  #section-analytics h3,
+  #section-analytics h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Tables: repeat headers across pages & prevent row splitting */
+  #section-analytics table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  #section-analytics thead {
+    display: table-header-group;
+  }
+
+  #section-analytics tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #analytics-geo-map {
+    height: 260px !important;
+    min-height: 260px !important;
+  }
+}

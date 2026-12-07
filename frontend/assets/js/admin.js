@@ -5058,7 +5058,75 @@
     openAnalyticsExportModal();
   }
 
+  function prepareAnalyticsPrintMetadata() {
+    const genEl = document.getElementById('analytics-print-generated-at');
+    const periodEl = document.getElementById('analytics-print-period');
+    const filtersEl = document.getElementById('analytics-print-filters');
+    const footerIdEl = document.getElementById('analytics-print-footer-id');
+
+    const now = new Date();
+    if (genEl) {
+      genEl.textContent = now.toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
+    const periodSelect = document.getElementById('analytics-period-select');
+    const periodLabel = periodSelect && periodSelect.selectedIndex >= 0
+      ? periodSelect.options[periodSelect.selectedIndex].text
+      : 'Selected Period';
+    const rangeBadge = document.getElementById('analytics-applied-range-badge');
+    const rangeText = rangeBadge ? rangeBadge.textContent.trim() : '';
+    if (periodEl) {
+      periodEl.textContent = rangeText ? `${periodLabel} (${rangeText})` : periodLabel;
+    }
+
+    if (filtersEl) {
+      const chips = [];
+      const addSelectFilter = (id, label, emptyVal = 'all') => {
+        const el = document.getElementById(id);
+        if (!el || !el.value || el.value === emptyVal) return;
+        const txt = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value;
+        chips.push(`<span><strong>${escapeHtml(label)}:</strong> ${escapeHtml(txt)}</span>`);
+      };
+      if (periodSelect && periodSelect.value === 'custom') {
+        const from = document.getElementById('analytics-date-from')?.value || '';
+        const to = document.getElementById('analytics-date-to')?.value || '';
+        if (from || to) {
+          chips.push(`<span><strong>Date Range:</strong> ${escapeHtml(from || '—')} to ${escapeHtml(to || '—')}</span>`);
+        }
+      }
+      addSelectFilter('analytics-filter-category', 'Incident Category', 'all');
+      addSelectFilter('analytics-filter-rescue-type', 'Rescue Type', 'all');
+      addSelectFilter('analytics-filter-status', 'Operation Status', 'all');
+      const locVal = (document.getElementById('analytics-filter-location')?.value || '').trim();
+      if (locVal) {
+        chips.push(`<span><strong>Street / Purok:</strong> ${escapeHtml(locVal)}</span>`);
+      }
+      addSelectFilter('analytics-filter-responder', 'Responder', '');
+      addSelectFilter('analytics-filter-org', 'Organization', 'all');
+
+      filtersEl.innerHTML = chips.length > 0
+        ? chips.join('')
+        : '<span><strong>Applied Filters:</strong> None (All Categories, All Rescue Types, All Statuses)</span>';
+    }
+
+    if (footerIdEl) {
+      const stamp = now.toISOString().slice(0, 10).replace(/-/g, '');
+      footerIdEl.textContent = `Report ID: GS-ANALYTICS-${stamp}`;
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeprint', prepareAnalyticsPrintMetadata);
+  }
+
   function printAnalyticsReport() {
+    prepareAnalyticsPrintMetadata();
     window.print();
   }
 

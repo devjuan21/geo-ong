@@ -1293,8 +1293,27 @@
       <!-- ================================================================ -->
       <section id="section-analytics" class="space-y-4 hidden min-w-0 max-w-full" hidden>
 
+        <!-- Dedicated Print Header (Hidden on screen, visible in @media print) -->
+        <div id="analytics-print-header" class="hidden print:block border-b-2 border-slate-800 pb-3 mb-3">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo"
+                class="w-11 h-11 rounded-full object-cover border border-slate-300">
+              <div>
+                <h1 class="text-lg font-bold text-[#0f172a] leading-tight">GeoSafe – Reports &amp; Analytics</h1>
+                <p class="text-xs font-semibold text-slate-600">Barangay Bayanan Emergency Operations Center</p>
+              </div>
+            </div>
+            <div class="text-right text-[11px] text-slate-700 space-y-0.5 tabular-nums">
+              <div><span class="font-bold">Generated:</span> <span id="analytics-print-generated-at">—</span></div>
+              <div><span class="font-bold">Period:</span> <span id="analytics-print-period">—</span></div>
+            </div>
+          </div>
+          <div id="analytics-print-filters" class="mt-2.5 pt-2 border-t border-slate-200 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-700"></div>
+        </div>
+
         <!-- Global Analytics Toolbar & Filters -->
-        <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle overflow-hidden">
+        <div id="analytics-toolbar-card" class="gs-print-hide bg-white border border-slate-200 rounded-[8px] shadow-subtle overflow-hidden">
           <div
             class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
@@ -1491,7 +1510,7 @@
               </div>
               <div class="flex items-center gap-2">
                 <span id="analytics-daily-range-label" class="text-xs font-medium text-slate-600 tabular-nums"></span>
-                <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+                <div class="gs-print-hide inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
                   <button type="button" data-trend-grain="daily"
                     onclick="window.GeoSafeAdmin.setIncidentTrendGrain('daily')"
                     class="px-2.5 py-1 bg-[#0f172a] text-white">Daily</button>
@@ -1639,7 +1658,7 @@
             <div class="border border-slate-200 rounded-md p-3">
               <div class="flex items-center justify-between mb-2">
                 <h4 class="text-xs font-bold text-[#0f172a] uppercase">Rescue Requests Trend</h4>
-                <div class="inline-flex rounded border border-slate-300 overflow-hidden text-[10px] font-semibold">
+                <div class="gs-print-hide inline-flex rounded border border-slate-300 overflow-hidden text-[10px] font-semibold">
                   <button type="button" data-rescue-grain="daily"
                     onclick="window.GeoSafeAdmin.setRescueTrendGrain('daily')"
                     class="px-2 py-0.5 bg-[#0f172a] text-white">Daily</button>
@@ -1710,7 +1729,7 @@
               <p class="text-[11px] text-slate-500">Genuine stored incident and rescue coordinates within official
                 Barangay Bayanan boundaries.</p>
             </div>
-            <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+            <div class="gs-print-hide inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
               <button type="button" data-geo-layer="all" onclick="window.GeoSafeAdmin.setAnalyticsGeoLayer('all')"
                 class="px-2.5 py-1 bg-[#0f172a] text-white">All Pins</button>
               <button type="button" data-geo-layer="incident"
@@ -1758,7 +1777,7 @@
                 <p class="text-[11px] text-slate-500">Click any cell to view operations submitted during that day &amp;
                   hour.</p>
               </div>
-              <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+              <div class="gs-print-hide inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
                 <button type="button" data-heatmap-mode="incident"
                   onclick="window.GeoSafeAdmin.setAnalyticsHeatmapMode('incident')"
                   class="px-2.5 py-1 bg-[#0f172a] text-white">Incidents</button>
@@ -1769,6 +1788,12 @@
             </div>
             <div id="analytics-activity-heatmap" class="overflow-x-auto"></div>
           </div>
+        </div>
+
+        <!-- Dedicated Print Footer (Hidden on screen, visible in @media print) -->
+        <div id="analytics-print-footer" class="hidden print:flex items-center justify-between pt-3 mt-4 border-t border-slate-300 text-[10px] text-slate-600 tabular-nums">
+          <span>GeoSafe Emergency Operations Center — Official Analytics Report</span>
+          <span id="analytics-print-footer-id">Report ID: GS-ANALYTICS</span>
         </div>
 
       </section>
@@ -3780,7 +3805,7 @@
   </div>
 
   <script src="./assets/js/animated-counter.js?v=20261207a"></script>
-  <script src="./assets/js/admin.js?v=20261207b"></script>
+  <script src="./assets/js/admin.js?v=20261207c"></script>
   <script src="./assets/js/admin-analytics.js?v=20261207b"></script>
   <script src="./assets/js/admin-maintenance.js?v=20261125g"></script>
 </body>

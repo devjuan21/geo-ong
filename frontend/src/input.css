@@ -665,6 +665,7 @@ html.dark .border-\[\#BFDBFE\],
 html.dark .border-sky-200 {
   border-color: rgba(96, 165, 250, 0.35) !important;
 }
+html.dark .text-blue-600,
 html.dark .text-blue-800,
 html.dark .text-blue-700,
 html.dark .text-\[\#1D4ED8\],
@@ -1325,4 +1326,28 @@ html.dark .gs-kpi-card:hover {
   .gs-kpi-card:active {
     transform: none;
   }
+}
+
+/* ==========================================================================
+   Responder Shell (Sidebar & Bottom Nav) — Dark Mode Parity
+   ========================================================================== */
+html.dark #geosafe-responder-sidebar {
+  background-color: var(--md-sys-color-surface-container-low) !important;
+  border-right-color: var(--md-sys-color-outline) !important;
+}
+
+html.dark #geosafe-responder-sidebar .gs-resp-sidebar-link.bg-slate-900,
+html.dark #geosafe-responder-bottom-nav .bg-slate-900 {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+html.dark #geosafe-responder-sidebar .gs-resp-sidebar-link.bg-slate-900 span,
+html.dark #geosafe-responder-bottom-nav .bg-slate-900 span {
+  color: #FFFFFF !important;
+}
+
+html.dark #geosafe-responder-sidebar .gs-resp-sidebar-footer-card {
+  background-color: var(--md-sys-color-surface-container) !important;
+  border-color: var(--md-sys-color-outline) !important;
 }

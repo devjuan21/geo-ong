@@ -1145,6 +1145,13 @@ function formatSubmissionDate(iso) {
   });
 }
 
+function formatSubmissionStatus(status) {
+  const raw = String(status || '').trim();
+  if (!raw) return 'Pending Acceptance';
+  if (raw.toLowerCase() === 'pending dispatch') return 'Pending Acceptance';
+  return raw;
+}
+
 function getSubmissionStatusStyle(status) {
   const s = String(status || '').toLowerCase();
   if (s.includes('resolved') || s.includes('completed')) {
@@ -1156,7 +1163,7 @@ function getSubmissionStatusStyle(status) {
   if (s.includes('rejected') || s.includes('cancelled') || s.includes('dismissed')) {
     return 'bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2]';
   }
-  return 'bg-slate-50 text-[#8A6800] border border-[#FFE872]';
+  return 'bg-amber-50 text-amber-800 border border-amber-200';
 }
 
 let activeSubmissionDetailKey = null;
@@ -1218,7 +1225,7 @@ window.loadSubmittedReports = async function () {
       location: q.location || q.address || 'Barangay Bayanan',
       landmark: q.landmark || '',
       coordinates: q.coordinates || null,
-      status: q.status || 'Pending',
+      status: formatSubmissionStatus(q.status || 'Pending'),
       assignedResponderId: q.assignedResponderId || null,
       assignedResponderName: q.assignedResponderName || null,
       assignedResponderCode: q.assignedResponderCode || null,
@@ -1373,8 +1380,8 @@ window.switchSubmissionDetailTab = function (tabName) {
     const isMatch = btn.getAttribute('data-sub-tab') === activeTab;
     btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     btn.className = isMatch
-      ? 'sub-detail-tab-btn px-3 py-1.5 rounded-md text-xs font-bold bg-[#2563EB] text-white whitespace-nowrap transition-colors'
-      : 'sub-detail-tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-[#475569] hover:bg-slate-200/70 whitespace-nowrap transition-colors';
+      ? 'sub-detail-tab-btn px-3 py-2.5 border-b-2 border-[#2563EB] text-xs font-bold text-[#2563EB] whitespace-nowrap flex-shrink-0 transition-colors'
+      : 'sub-detail-tab-btn px-3 py-2.5 border-b-2 border-transparent text-xs font-semibold text-[#64748B] hover:text-[#202020] whitespace-nowrap flex-shrink-0 transition-colors';
   });
 
   tabs.forEach((t) => {
@@ -1524,6 +1531,7 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
   const statusBadge = document.getElementById('sub-detail-status-badge');
   const titleEl = document.getElementById('sub-detail-title');
   const refEl = document.getElementById('sub-detail-ref');
+  const overviewRefEl = document.getElementById('sub-detail-overview-ref');
   const catEl = document.getElementById('sub-detail-category');
   const locEl = document.getElementById('sub-detail-location');
   const dateEl = document.getElementById('sub-detail-date');
@@ -1536,20 +1544,22 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
   const msgBtn = document.getElementById('sub-detail-message-btn');
   const msgLabel = document.getElementById('sub-detail-message-label');
   const msgUnread = document.getElementById('sub-detail-message-unread');
-  const msgDisabledBtn = document.getElementById('sub-detail-message-disabled');
+  const awaitingNotice = document.getElementById('sub-detail-awaiting-notice');
 
   if (typeBadge) {
     typeBadge.textContent = item.typeLabel;
     typeBadge.className = item.kind === 'rescue'
-      ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2]'
-      : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-50 text-[#8A6800] border border-[#FFE872]';
+      ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2] whitespace-nowrap'
+      : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-[#8A6800] border border-[#FFE872] whitespace-nowrap';
   }
+  const displayStatus = formatSubmissionStatus(item.status);
   if (statusBadge) {
-    statusBadge.textContent = item.status;
-    statusBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold flex-shrink-0 ${getSubmissionStatusStyle(item.status)}`;
+    statusBadge.textContent = displayStatus;
+    statusBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${getSubmissionStatusStyle(displayStatus)}`;
   }
   if (titleEl) titleEl.textContent = item.title;
   if (refEl) refEl.textContent = item.ref ? `Ref: ${item.ref}` : '';
+  if (overviewRefEl) overviewRefEl.textContent = item.ref || '—';
   if (catEl) catEl.textContent = item.category;
   if (locEl) locEl.textContent = item.location;
   if (dateEl) dateEl.textContent = formatSubmissionDate(item.submittedAt);
@@ -1582,12 +1592,12 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
       fullLink.classList.add('hidden');
     }
   }
-  if (msgBtn || msgDisabledBtn) {
+  if (msgBtn || awaitingNotice) {
     if (item.kind !== 'rescue') {
       if (msgBtn) msgBtn.classList.add('hidden');
-      if (msgDisabledBtn) msgDisabledBtn.classList.add('hidden');
+      if (awaitingNotice) awaitingNotice.classList.add('hidden');
     } else if (item.assignedResponderId) {
-      if (msgDisabledBtn) msgDisabledBtn.classList.add('hidden');
+      if (awaitingNotice) awaitingNotice.classList.add('hidden');
       if (msgBtn) {
         const qs = new URLSearchParams({
           ...(item.conversationId ? { conversationId: String(item.conversationId) } : {}),
@@ -1610,7 +1620,7 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
       }
     } else {
       if (msgBtn) msgBtn.classList.add('hidden');
-      if (msgDisabledBtn) msgDisabledBtn.classList.remove('hidden');
+      if (awaitingNotice) awaitingNotice.classList.remove('hidden');
     }
   }
 

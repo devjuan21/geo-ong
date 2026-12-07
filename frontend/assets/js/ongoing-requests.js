@@ -46,6 +46,12 @@
     });
   }
 
+  function formatDisplayStatus(status) {
+    var raw = String(status || '').trim();
+    if (!raw || raw.toLowerCase() === 'pending dispatch') return 'Pending Acceptance';
+    return raw;
+  }
+
   function getStatusBadgeClasses(status) {
     var s = String(status || '').toLowerCase();
     if (s.includes('resolved') || s.includes('completed')) {
@@ -104,7 +110,7 @@
         title: q.emergencyType || q.emergency_type || 'Rescue Request',
         category: q.emergencyType || q.emergency_type || 'Emergency Rescue',
         location: q.location || q.address || 'Barangay Bayanan',
-        status: q.status || 'Pending Dispatch',
+        status: formatDisplayStatus(q.status || 'Pending Acceptance'),
         rawStatus: q.status || 'Pending Dispatch',
         submittedAt: q.requestDate || q.created_at || q.createdAt || null,
         latestUpdateAt: lastTs,

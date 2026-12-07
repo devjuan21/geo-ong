@@ -1391,6 +1391,11 @@ window.switchSubmissionDetailTab = function (tabName) {
     const panel = document.getElementById(`sub-tab-panel-${t}`);
     if (panel) panel.classList.toggle('hidden', t !== activeTab);
   });
+
+  const contentEl = document.getElementById('sub-detail-content');
+  if (contentEl) {
+    contentEl.scrollTop = 0;
+  }
 };
 
 function renderSubmissionDetailSections(item) {

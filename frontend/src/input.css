@@ -852,3 +852,37 @@ html.dark .gs-theme-icon-sun {
     transition-delay: 0ms !important;
   }
 }
+
+/* ==========================================================================
+   Resident Rescue / Submission Detail Modal — Fixed Consistent Dimensions
+   ========================================================================== */
+.rescue-modal {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 100%;
+  max-width: 42rem;
+  height: min(680px, calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .rescue-modal {
+    height: min(740px, calc(100dvh - 32px));
+  }
+}
+
+.rescue-modal__tabs {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rescue-modal__content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}

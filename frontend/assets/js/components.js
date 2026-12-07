@@ -17,12 +17,12 @@
  */
 
 const GeoSafeUI = {
-  // Organized Resident Navigation (7 prioritized destinations across 4 logical groups)
+  // Complete Resident Navigation (all existing Resident pages in 4 logical groups)
   navItems: [
     {
       id: 'home',
       group: 'Overview',
-      label: 'Home',
+      label: 'Home Dashboard',
       shortLabel: 'Home',
       href: 'index.html',
       icon: 'home',
@@ -31,11 +31,20 @@ const GeoSafeUI = {
     {
       id: 'evacuation-routes',
       group: 'Overview',
-      label: 'Map',
-      shortLabel: 'Map',
+      label: 'Evacuation Routes & Map',
+      shortLabel: 'Routes',
       href: 'evacuation-routes.html',
       icon: 'map-route',
       showInBottomNav: true
+    },
+    {
+      id: 'evacuation-centers',
+      group: 'Overview',
+      label: 'Centers & Hospitals',
+      shortLabel: 'Centers',
+      href: 'evacuation-centers.html',
+      icon: 'shield-check',
+      showInBottomNav: false
     },
     {
       id: 'request-rescue',
@@ -58,6 +67,15 @@ const GeoSafeUI = {
       showInBottomNav: true
     },
     {
+      id: 'rescue-requests',
+      group: 'Emergency',
+      label: 'My Rescue Requests',
+      shortLabel: 'Rescues',
+      href: 'rescue-requests.html',
+      icon: 'file-text',
+      showInBottomNav: false
+    },
+    {
       id: 'messages',
       group: 'Updates',
       label: 'Messages',
@@ -69,19 +87,37 @@ const GeoSafeUI = {
     {
       id: 'hazard-alerts',
       group: 'Updates',
-      label: 'Alerts',
+      label: 'Hazard Alerts',
       shortLabel: 'Alerts',
       href: 'hazard-alerts.html',
+      icon: 'radio',
+      showInBottomNav: false
+    },
+    {
+      id: 'notifications',
+      group: 'Updates',
+      label: 'Notifications',
+      shortLabel: 'Notifs',
+      href: 'notifications.html',
       icon: 'bell',
       showInBottomNav: false
     },
     {
       id: 'profile',
       group: 'Account',
-      label: 'Profile',
+      label: 'Profile & Verification',
       shortLabel: 'Profile',
       href: 'profile.html',
       icon: 'user',
+      showInBottomNav: false
+    },
+    {
+      id: 'settings',
+      group: 'Account',
+      label: 'Account Settings',
+      shortLabel: 'Settings',
+      href: 'settings.html',
+      icon: 'settings',
       showInBottomNav: false
     }
   ],
@@ -108,6 +144,7 @@ const GeoSafeUI = {
       'check-circle': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`,
       'radio': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" stroke-width="2"></circle><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"></path></svg>`,
       'user': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>`,
+      'settings': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><circle cx="12" cy="12" r="3" stroke-width="2"></circle></svg>`,
       'menu': `<svg class="${extraClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>`
     };
     return icons[name] || '';
@@ -124,22 +161,31 @@ const GeoSafeUI = {
       const params = new URLSearchParams(window.location.search || '');
       const actionParam = (params.get('action') || params.get('tab') || '').toLowerCase();
 
+      if (path.includes('evacuation-centers')) {
+        return 'evacuation-centers';
+      }
       if (path.includes('evacuation-routes') || path.includes('evacuation')) {
         return 'evacuation-routes';
       }
       if (path.includes('rescue-requests')) {
-        return 'request-rescue';
+        return 'rescue-requests';
       }
       if (path.includes('report-rescue') || path.includes('report') || path.includes('rescue')) {
         return actionParam === 'rescue' ? 'request-rescue' : 'report-incident';
       }
-      if (path.includes('hazard-alerts') || path.includes('notifications') || path.includes('alert')) {
+      if (path.includes('notifications')) {
+        return 'notifications';
+      }
+      if (path.includes('hazard-alerts') || path.includes('alert')) {
         return 'hazard-alerts';
       }
       if (path.includes('message')) {
         return 'messages';
       }
-      if (path.includes('profile') || path.includes('settings')) {
+      if (path.includes('settings')) {
+        return 'settings';
+      }
+      if (path.includes('profile')) {
         return 'profile';
       }
       if (path.includes('index') || path.endsWith('/') || path === '') {
@@ -218,7 +264,7 @@ const GeoSafeUI = {
       document.body.classList.toggle('gs-res-sidebar-collapsed', this.isDesktopSidebarCollapsed());
     }
 
-    const resolvedActiveId = this.resolveActivePageId(activeId);
+    const resolvedActiveId = this.resolveActivePageId(activePageId);
     this.activePageId = resolvedActiveId;
     this.renderDesktopSidebar(resolvedActiveId);
     this.renderTopNav(resolvedActiveId);

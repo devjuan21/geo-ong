@@ -711,6 +711,9 @@
       if (prevBtn) prevBtn.disabled = res.page <= 1;
       if (nextBtn) nextBtn.disabled = res.page >= res.totalPages;
 
+      const bodyEl = document.getElementById('analytics-drilldown-body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+
       tbody.innerHTML = res.records && res.records.length
         ? res.records
             .map(
@@ -803,6 +806,83 @@
         });
         if (state.data) renderActivityHeatmap(state.data);
       };
+      const drilldownLock = {
+        locked: false,
+        scrollY: 0,
+        prevHtmlOverflow: '',
+        prevBodyOverflow: '',
+        prevBodyPosition: '',
+        prevBodyTop: '',
+        prevBodyWidth: '',
+        prevBodyPaddingRight: '',
+        lastFocusedEl: null,
+      };
+
+      const lockDrilldownScroll = () => {
+        if (drilldownLock.locked) return;
+        const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+        const scrollbarW = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+        drilldownLock.locked = true;
+        drilldownLock.scrollY = scrollY;
+        drilldownLock.prevHtmlOverflow = document.documentElement.style.overflow;
+        drilldownLock.prevBodyOverflow = document.body.style.overflow;
+        drilldownLock.prevBodyPosition = document.body.style.position;
+        drilldownLock.prevBodyTop = document.body.style.top;
+        drilldownLock.prevBodyWidth = document.body.style.width;
+        drilldownLock.prevBodyPaddingRight = document.body.style.paddingRight;
+
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${scrollY}px`;
+        document.body.style.width = '100%';
+        if (scrollbarW > 0) {
+          document.body.style.paddingRight = `${scrollbarW}px`;
+        }
+      };
+
+      const unlockDrilldownScroll = () => {
+        if (!drilldownLock.locked) return;
+        const restoreY = drilldownLock.scrollY;
+        document.documentElement.style.overflow = drilldownLock.prevHtmlOverflow;
+        document.body.style.overflow = drilldownLock.prevBodyOverflow;
+        document.body.style.position = drilldownLock.prevBodyPosition;
+        document.body.style.top = drilldownLock.prevBodyTop;
+        document.body.style.width = drilldownLock.prevBodyWidth;
+        document.body.style.paddingRight = drilldownLock.prevBodyPaddingRight;
+        drilldownLock.locked = false;
+        window.scrollTo(0, restoreY);
+      };
+
+      const handleDrilldownKeydown = (e) => {
+        const modal = document.getElementById('analytics-drilldown-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          window.GeoSafeAdmin.closeAnalyticsDrilldown();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = Array.from(
+            modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+          ).filter((el) => el.offsetParent !== null);
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+
+      document.addEventListener('keydown', handleDrilldownKeydown);
+      window.addEventListener('pagehide', unlockDrilldownScroll);
+      window.addEventListener('beforeunload', unlockDrilldownScroll);
+
       window.GeoSafeAdmin.openAnalyticsDrilldown = function (opts = {}) {
         state.drilldown.title = opts.title || 'Filtered Operations';
         const { title, ...rest } = opts;
@@ -811,11 +891,22 @@
         const modal = document.getElementById('analytics-drilldown-modal');
         const titleEl = document.getElementById('analytics-drilldown-title');
         if (titleEl) titleEl.textContent = state.drilldown.title;
-        if (modal) modal.classList.remove('hidden');
+        drilldownLock.lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        if (modal) {
+          modal.classList.remove('hidden');
+          lockDrilldownScroll();
+          const closeBtn = document.getElementById('analytics-drilldown-close-btn');
+          if (closeBtn) closeBtn.focus();
+        }
         loadDrilldownPage();
       };
       window.GeoSafeAdmin.closeAnalyticsDrilldown = function () {
         document.getElementById('analytics-drilldown-modal')?.classList.add('hidden');
+        unlockDrilldownScroll();
+        if (drilldownLock.lastFocusedEl && typeof drilldownLock.lastFocusedEl.focus === 'function') {
+          drilldownLock.lastFocusedEl.focus();
+          drilldownLock.lastFocusedEl = null;
+        }
       };
       window.GeoSafeAdmin.changeDrilldownPage = function (delta) {
         const next = state.drilldown.page + delta;

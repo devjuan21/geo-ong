@@ -979,3 +979,35 @@ html.dark #section-analytics svg rect[fill="#0A58CA"] {
 html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
   fill: #60A5FA !important;
 }
+
+/* ==========================================================================
+   Admin Analytics Drill-Down Modal — Independent Scroll & Fixed Chrome
+   ========================================================================== */
+.analytics-detail-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(1000px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .analytics-detail-modal {
+    width: min(1000px, calc(100vw - 32px));
+    max-height: min(760px, calc(100dvh - 40px));
+  }
+}
+
+.analytics-detail-modal__header,
+.analytics-detail-modal__footer {
+  flex-shrink: 0;
+}
+
+.analytics-detail-modal__body {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}

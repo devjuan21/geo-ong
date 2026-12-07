@@ -42,7 +42,10 @@
   <div id="geosafe-nav-container"></div>
 
   <!-- Main Information-Focused Dashboard Area (Less Text, More Visual Information) -->
-  <main class="flex-1 p-3 sm:p-4 max-w-7xl mx-auto w-full pb-24 md:pb-8">
+  <main class="flex-1 p-3 sm:p-4 max-w-7xl mx-auto w-full pb-24 md:pb-8 space-y-3 sm:space-y-3.5">
+
+    <!-- My Ongoing Reports & Rescue Requests (shared reusable component; hidden when empty) -->
+    <section id="home-ongoing-requests-section" class="hidden"></section>
 
     <!-- Shared 12-Column Responsive Grid (Left 9 cols / 75%: Report/Rescue, Community Map, Recent Reports | Right 3 cols / 25%: Hazard Alerts, Nearest Evacuation Center, My Submitted Reports) -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-3.5 items-start">
@@ -325,6 +328,7 @@
   <script src="./assets/js/toast.js"></script>
   <script src="./assets/js/components.js?v=20261207b"></script>
   <script src="./assets/js/advisory-categories.js"></script>
-  <script src="./assets/js/home.js"></script>
+  <script src="./assets/js/ongoing-requests.js?v=20261207a"></script>
+  <script src="./assets/js/home.js?v=20261207a"></script>
 </body>
 </html>

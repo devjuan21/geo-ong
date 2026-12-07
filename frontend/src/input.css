@@ -582,6 +582,7 @@ html.dark .gs-btn-primary:hover {
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-50\/50,
 html.dark .bg-emerald-50\/70,
+html.dark .bg-\[\#ECFDF5\],
 html.dark .bg-\[\#F0FDF4\],
 html.dark .bg-teal-50 {
   background-color: rgba(16, 185, 129, 0.14) !important;
@@ -642,6 +643,7 @@ html.dark .text-\[\#9f1239\] {
 html.dark .bg-blue-50,
 html.dark .bg-blue-50\/40,
 html.dark .bg-blue-50\/70,
+html.dark .bg-\[\#EFF6FF\],
 html.dark .bg-blue-100,
 html.dark .bg-sky-50 {
   background-color: rgba(59, 130, 246, 0.15) !important;

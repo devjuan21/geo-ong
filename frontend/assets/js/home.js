@@ -30,7 +30,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Start automatic 10-second live GPS tracking without blocking genuine operational data loading
   startHomeLiveGps();
 
-  // Load all live homepage records
+  // Load all live homepage records (including shared My Ongoing Reports & Rescue Requests)
+  if (window.GeoSafeOngoingRequests) {
+    window.GeoSafeOngoingRequests.mount('home-ongoing-requests-section');
+  }
   await loadHomepageData();
 
   // Listen for real-time Socket.IO events to automatically refresh homepage data

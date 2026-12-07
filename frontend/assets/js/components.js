@@ -623,11 +623,17 @@ const GeoSafeUI = {
     bottomNavContainer.className = 'lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#101D35] border-t border-white/10 shadow-[0_-4px_16px_rgba(16,29,53,0.18)]';
     bottomNavContainer.setAttribute('aria-label', 'Mobile Resident Bottom Navigation');
 
-    const bottomItems = this.navItems.filter((item) => item.showInBottomNav);
+    const bottomItems = [
+      { id: 'home', shortLabel: 'Home', href: 'index.html', icon: 'home' },
+      { id: 'evacuation-routes', shortLabel: 'Evacuation', href: 'evacuation-routes.html', icon: 'map-route' },
+      { id: 'report-rescue', shortLabel: 'Report / Rescue', href: 'report-rescue.html', icon: 'alert-triangle', isEmergencyAction: true },
+      { id: 'hazard-alerts', shortLabel: 'Alerts', href: 'hazard-alerts.html', icon: 'bell' },
+      { id: 'messages', shortLabel: 'Messages', href: 'messages.html', icon: 'message-square' }
+    ];
+
     const itemsHtml = bottomItems.map(item => {
-      const isActive = item.id === activeId;
+      const isActive = item.id === activeId || (item.id === 'report-rescue' && (activeId === 'request-rescue' || activeId === 'report-incident'));
       const isEmergency = Boolean(item.isEmergencyAction);
-      const isIncident = Boolean(item.isIncidentAction);
       let boxClasses = 'bg-transparent hover:bg-white/10 text-slate-300';
       let iconClasses = 'text-slate-400';
       let labelClasses = 'font-medium text-slate-300';
@@ -636,28 +642,19 @@ const GeoSafeUI = {
         boxClasses = 'bg-[#DC2626] text-white shadow-sm';
         iconClasses = 'text-white';
         labelClasses = 'font-semibold text-white';
-      } else if (isActive && isIncident) {
-        boxClasses = 'bg-[#F5B900] text-[#0F172A] shadow-sm';
-        iconClasses = 'text-[#0F172A]';
-        labelClasses = 'font-semibold text-[#0F172A]';
       } else if (isActive) {
         boxClasses = 'bg-[#2563EB] text-white shadow-sm';
         iconClasses = 'text-white';
         labelClasses = 'font-semibold text-white';
       } else if (isEmergency) {
-        boxClasses = 'bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/35';
+        boxClasses = 'bg-red-500/15 hover:bg-red-500/25 text-red-200 border border-red-400/25';
         iconClasses = 'text-red-300';
         labelClasses = 'font-semibold text-red-200';
-      } else if (isIncident) {
-        boxClasses = 'bg-amber-400/10 hover:bg-amber-400/20 text-amber-200 border border-amber-400/25';
-        iconClasses = 'text-amber-300';
-        labelClasses = 'font-medium text-amber-200';
       }
 
       return `
-        <a href="${item.href}" data-nav-id="${item.id}" ${isActive ? 'aria-current="page"' : ''}
-          class="flex-1 min-w-0 flex items-center justify-center py-1 px-0.5 focus:outline-none">
-          <div class="w-full min-h-[44px] flex flex-col items-center justify-center py-1 px-1 rounded-[6px] transition-colors ${boxClasses}">
+        <a href="${item.href}" data-nav-id="${item.id}" ${isActive ? 'aria-current="page"' : ''} class="flex-1 flex items-center justify-center py-1 px-1 focus:outline-none">
+          <div class="w-full flex flex-col items-center justify-center py-1.5 px-1.5 rounded-[6px] transition-colors ${boxClasses}">
             <span class="gs-msg-icon-wrap transition-colors ${iconClasses}" aria-hidden="true">
               ${this.getIcon(item.icon, 'w-5 h-5')}
               ${item.id === 'messages' ? '<span data-nav-unread="messages" class="gs-msg-badge hidden">0</span>' : ''}
@@ -671,7 +668,7 @@ const GeoSafeUI = {
     }).join('');
 
     bottomNavContainer.innerHTML = `
-      <div class="max-w-lg mx-auto flex items-center justify-around h-16 px-1.5 safe-area-bottom">
+      <div class="max-w-md mx-auto flex items-center justify-around h-16 px-2 safe-area-bottom">
         ${itemsHtml}
       </div>
     `;

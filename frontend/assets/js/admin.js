@@ -670,7 +670,7 @@
       }
     }
 
-    const isFacilityFilter = ['facilities', 'hospital', 'health_center'].includes(filterType);
+    const isFacilityFilter = ['facilities', 'hospital', 'health_center', 'evacuation_center'].includes(filterType);
     const visibleItems = (filterType === 'responder' || isFacilityFilter)
       ? []
       : items.filter((item) => {
@@ -681,25 +681,40 @@
 
     const allFacilities = Array.isArray(state.overview.hospitals) ? state.overview.hospitals : [];
     const filteredFacilities = allFacilities.filter((fac) => {
+      if (filterType === 'evacuation_center') return false;
       if (filterType === 'hospital') return fac.facilityType === 'Hospital';
       if (filterType === 'health_center') return fac.facilityType === 'Health Center';
       return true;
     });
     const showHospitalsToggle = document.getElementById('map-toggle-hospitals');
-    const showFacilities = isFacilityFilter || (showHospitalsToggle ? showHospitalsToggle.checked : true);
+    const showFacilities = filterType === 'evacuation_center'
+      ? false
+      : (['facilities', 'hospital', 'health_center'].includes(filterType) || (showHospitalsToggle ? showHospitalsToggle.checked : true));
 
-    state.lastVisibleMapItemsCount = isFacilityFilter ? filteredFacilities.length : visibleItems.length;
+    const allEvacCenters = Array.isArray(state.overview.evacuationCenters) ? state.overview.evacuationCenters : [];
+    const validEvacCenters = allEvacCenters.filter((evac) => Number.isFinite(Number(evac.latitude)) && Number.isFinite(Number(evac.longitude)));
+    const showEvacCenters = ['all', 'facilities', 'evacuation_center'].includes(filterType);
+    const showEoc = ['all', 'facilities'].includes(filterType);
+
+    const visibleFacilityCount =
+      (filterType === 'evacuation_center' ? validEvacCenters.length : 0) +
+      (filterType === 'facilities' ? filteredFacilities.length + validEvacCenters.length : 0) +
+      ((filterType === 'hospital' || filterType === 'health_center') ? filteredFacilities.length : 0);
+
+    state.lastVisibleMapItemsCount = isFacilityFilter ? visibleFacilityCount : visibleItems.length;
     updateAdminMapCountBadge();
 
     const emptyOverlay = document.getElementById('admin-map-empty');
     if (emptyOverlay) {
-      const hasVisible = isFacilityFilter ? filteredFacilities.length > 0 : visibleItems.length > 0;
+      const hasVisible = isFacilityFilter ? visibleFacilityCount > 0 : visibleItems.length > 0;
       emptyOverlay.classList.toggle('hidden', hasVisible);
       const emptyText = document.getElementById('admin-map-empty-text');
       if (emptyText) {
-        emptyText.textContent = isFacilityFilter
-          ? 'No matching facilities are currently available.'
-          : 'No incident locations are currently available.';
+        emptyText.textContent = filterType === 'evacuation_center'
+          ? 'No registered evacuation centers are currently available.'
+          : isFacilityFilter
+            ? 'No matching facilities are currently available.'
+            : 'No incident locations are currently available.';
       }
     }
 
@@ -804,41 +819,48 @@
 
     const nextStaticKeys = new Set();
 
-    // Render evacuation centers incrementally
-    const evacCenters = state.overview.evacuationCenters || [];
-    const evacIcon =
-      window.GeoSafeMapping && typeof window.GeoSafeMapping.createCustomIcon === 'function'
-        ? window.GeoSafeMapping.createCustomIcon('evacuation')
-        : null;
-    evacCenters.forEach((evac) => {
-      if (!Number.isFinite(evac.latitude) || !Number.isFinite(evac.longitude)) return;
-      const key = `evac:${evac.id || evac.name}`;
-      nextStaticKeys.add(key);
-      if (!state.staticMapMarkersByKey.has(key)) {
-        const evacMarker = evacIcon
-          ? L.marker([evac.latitude, evac.longitude], { icon: evacIcon, zIndexOffset: 200 })
-          : L.circleMarker([evac.latitude, evac.longitude], {
-            radius: 8,
-            color: '#278653',
-            weight: 2,
-            fillColor: '#D1FAE5',
-            fillOpacity: 0.9
+    // Render evacuation centers incrementally when visible under the active filter
+    if (showEvacCenters) {
+      const evacIcon =
+        window.GeoSafeMapping && typeof window.GeoSafeMapping.createCustomIcon === 'function'
+          ? window.GeoSafeMapping.createCustomIcon('evacuation')
+          : null;
+      validEvacCenters.forEach((evac) => {
+        const eLat = Number(evac.latitude);
+        const eLng = Number(evac.longitude);
+        const key = `evac:${evac.id || evac.name}`;
+        nextStaticKeys.add(key);
+        if (!state.staticMapMarkersByKey.has(key)) {
+          const evacMarker = evacIcon
+            ? L.marker([eLat, eLng], { icon: evacIcon, zIndexOffset: 200 })
+            : L.circleMarker([eLat, eLng], {
+              radius: 8,
+              color: '#278653',
+              weight: 2,
+              fillColor: '#D1FAE5',
+              fillOpacity: 0.9
+            });
+          const statusLabel = evac.status || 'Standby';
+          evacMarker.bindTooltip(`Evacuation Center: ${escapeHtml(evac.name)} (${escapeHtml(statusLabel)})`, {
+            direction: 'top'
           });
-        evacMarker.bindTooltip(`Evacuation Center: ${escapeHtml(evac.name)}`, {
-          direction: 'top'
-        });
-        evacMarker.bindPopup(`
-          <div class="p-1.5 text-xs font-sans">
-            <div class="text-[10px] font-bold text-[#278653] uppercase tracking-wider mb-0.5">Evacuation Center</div>
-            <div class="font-bold text-[#202020]">${escapeHtml(evac.name)}</div>
-            <div class="text-[11px] text-[#6B7280]">${escapeHtml(evac.address || 'Barangay Bayanan, Muntinlupa City')}</div>
-          </div>
-        `);
-        evacMarker.addTo(state.mapLayerGroup);
-        state.staticMapMarkersByKey.set(key, evacMarker);
-      }
-      bounds.extend([evac.latitude, evac.longitude]);
-    });
+          evacMarker.bindPopup(`
+            <div class="p-1.5 text-xs font-sans space-y-1 max-w-[260px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold text-[#278653] uppercase tracking-wider">Evacuation Center</span>
+                <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold bg-emerald-50 text-[#278653] border-emerald-200">${escapeHtml(statusLabel)}</span>
+              </div>
+              <div class="font-bold text-[#0f172a]">${escapeHtml(evac.name)}</div>
+              ${evac.address ? `<div class="text-[11px] text-[#475569]">${escapeHtml(evac.address)}</div>` : ''}
+              <div class="text-[10px] font-mono text-[#64748b]">${eLat.toFixed(6)}, ${eLng.toFixed(6)}</div>
+            </div>
+          `);
+          evacMarker.addTo(state.mapLayerGroup);
+          state.staticMapMarkersByKey.set(key, evacMarker);
+        }
+        bounds.extend([eLat, eLng]);
+      });
+    }
 
     // Render Hospitals and Health Centers incrementally
     if (showFacilities) {
@@ -888,7 +910,7 @@
 
     // Plot Official GeoSafe Emergency Operations Center (EOC) Marker incrementally
     const eoc = state.overview.eocLocation || (window.GeoSafeMapping && typeof window.GeoSafeMapping.getEocLocation === 'function' ? window.GeoSafeMapping.getEocLocation() : null);
-    if (eoc && Number.isFinite(Number(eoc.latitude)) && Number.isFinite(Number(eoc.longitude))) {
+    if (showEoc && eoc && Number.isFinite(Number(eoc.latitude)) && Number.isFinite(Number(eoc.longitude))) {
       const eocLat = Number(eoc.latitude);
       const eocLng = Number(eoc.longitude);
       nextStaticKeys.add('eoc');

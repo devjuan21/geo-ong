@@ -669,6 +669,7 @@
                   <option value="facilities">All Facilities</option>
                   <option value="hospital">Hospitals</option>
                   <option value="health_center">Health Centers</option>
+                  <option value="evacuation_center">Evacuation Centers</option>
                   <option value="incident">Incident Reports</option>
                   <option value="rescue">Rescue Requests</option>
                   <option value="responder">Live Responders</option>
@@ -772,6 +773,39 @@
                   Review Details
                 </button>
               </div>
+            </div>
+
+            <!-- Map Legend -->
+            <div class="px-4 py-2 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[#475569] flex-shrink-0"
+              aria-label="Map marker legend">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-amber-700/30 flex-shrink-0" aria-hidden="true"></span>
+                <span>Incident</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626] border border-red-800/30 flex-shrink-0" aria-hidden="true"></span>
+                <span>Rescue</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] border border-emerald-800/30 flex-shrink-0" aria-hidden="true"></span>
+                <span>Evacuation Center</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#EF4444] ring-1 ring-red-700/40 flex-shrink-0" aria-hidden="true"></span>
+                <span>Hospital</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] ring-1 ring-blue-700/40 flex-shrink-0" aria-hidden="true"></span>
+                <span>Health Center</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0284C7] flex-shrink-0" aria-hidden="true"></span>
+                <span>Responder</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#4338CA] flex-shrink-0" aria-hidden="true"></span>
+                <span>EOC</span>
+              </span>
             </div>
           </div>
 
@@ -3749,7 +3783,7 @@
     </form>
   </div>
 
-  <script src="./assets/js/admin.js?v=20261205a"></script>
+  <script src="./assets/js/admin.js?v=20261207a"></script>
   <script src="./assets/js/admin-analytics.js?v=20261124b"></script>
   <script src="./assets/js/admin-maintenance.js?v=20261125g"></script>
 </body>

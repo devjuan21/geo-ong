@@ -1294,7 +1294,7 @@ window.loadSubmittedReports = async function () {
         return Boolean(activeSubmissionDetailKey.ref) && String(rec.ref) === String(activeSubmissionDetailKey.ref);
       });
       if (updatedIdx !== -1) {
-        window.openSubmissionDetailModal(updatedIdx);
+        window.openSubmissionDetailModal(updatedIdx, activeSubmissionDetailTab);
       }
     } else if (!window._geoSafeOpenRefHandled) {
       const openRef = new URLSearchParams(window.location.search || '').get('openRef');
@@ -1317,9 +1317,12 @@ window.loadSubmittedReports = async function () {
   }
 };
 
+let activeSubmissionDetailTab = 'overview';
+
 window.switchSubmissionDetailTab = function (tabName) {
   const tabs = ['overview', 'responder', 'activity', 'evidence'];
   const activeTab = tabs.includes(tabName) ? tabName : 'overview';
+  activeSubmissionDetailTab = activeTab;
 
   document.querySelectorAll('.sub-detail-tab-btn').forEach((btn) => {
     const isMatch = btn.getAttribute('data-sub-tab') === activeTab;
@@ -1621,6 +1624,7 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
 
 window.closeSubmissionDetailModal = function () {
   activeSubmissionDetailKey = null;
+  activeSubmissionDetailTab = 'overview';
   const modal = document.getElementById('submission-detail-modal');
   if (modal) modal.classList.add('hidden');
 };

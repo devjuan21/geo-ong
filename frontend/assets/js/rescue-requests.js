@@ -57,8 +57,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     'rescue-assignment-updated',
     'rescue-status-updated',
     'status-update',
+    'report-verification-result',
     'assignment:outcome',
     'rescue:transport-updated',
+    'conversation:new-message',
+    'messages:unread-update',
     'reconnect-sync',
   ]);
   window.addEventListener('geosafe:realtime-update', (ev) => {

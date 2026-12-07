@@ -47,9 +47,11 @@
   }
 
   function formatDisplayStatus(status) {
-    var raw = String(status || '').trim();
-    if (!raw || raw.toLowerCase() === 'pending dispatch') return 'Pending Acceptance';
-    return raw;
+    var s = String(status || '').trim();
+    if (!s || s.toLowerCase() === 'pending dispatch') {
+      return 'Pending Acceptance';
+    }
+    return s;
   }
 
   function getStatusBadgeClasses(status) {
@@ -57,11 +59,13 @@
     if (s.includes('resolved') || s.includes('completed')) {
       return 'bg-emerald-50 text-emerald-800 border-emerald-200';
     }
+    if (s.includes('pending')) {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
     if (
       s.includes('verified') ||
       s.includes('assigned') ||
       s.includes('responding') ||
-      s.includes('dispatch') ||
       s.includes('en route') ||
       s.includes('on scene') ||
       s.includes('on site') ||
@@ -157,7 +161,8 @@
     var typePillClass = isRescue
       ? 'bg-red-50 text-red-700 border-red-200'
       : 'bg-amber-50 text-amber-800 border-amber-200';
-    var statusClass = getStatusBadgeClasses(item.status);
+    var displayStatus = formatDisplayStatus(item.status);
+    var statusClass = getStatusBadgeClasses(displayStatus);
     var dateStr = formatTimestamp(item.latestUpdateAt || item.submittedAt);
     var showCategoryLine =
       item.category &&
@@ -179,7 +184,7 @@
               '<span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold ' + typePillClass + '">' + esc(item.typeLabel) + '</span>' +
               (item.ref ? '<span class="font-mono text-[11px] font-bold text-[#202020]">' + esc(item.ref) + '</span>' : '') +
             '</div>' +
-            '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-bold flex-shrink-0 ' + statusClass + '">' + esc(item.status) + '</span>' +
+            '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full border text-[10px] font-bold flex-shrink-0 ' + statusClass + '">' + esc(displayStatus) + '</span>' +
           '</div>' +
           '<p class="text-xs sm:text-sm font-bold text-[#202020] leading-snug truncate">' + esc(item.title) + '</p>' +
           '<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#64748B]">' +

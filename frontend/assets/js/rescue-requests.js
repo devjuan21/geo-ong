@@ -160,7 +160,7 @@ function renderRescueCards(requests) {
         <div class="flex items-center gap-2 flex-wrap">
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${r.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-emergency-50 text-emergency-700 border border-emergency-200 animate-pulse'}">
             <span class="w-1.5 h-1.5 rounded-full ${r.status === 'Completed' ? 'bg-emerald-500' : 'bg-red-500'}"></span>
-            <span>${escapeRescueHtml(r.status)}</span>
+            <span>${escapeRescueHtml(String(r.status || '').toLowerCase() === 'pending dispatch' ? 'Pending Acceptance' : r.status)}</span>
           </span>
         </div>
       </div>

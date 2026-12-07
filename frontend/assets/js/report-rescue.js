@@ -1145,19 +1145,22 @@ function formatSubmissionDate(iso) {
   });
 }
 
-function formatSubmissionStatus(status) {
+function formatResidentStatusLabel(status) {
   const raw = String(status || '').trim();
-  if (!raw) return 'Pending Acceptance';
-  if (raw.toLowerCase() === 'pending dispatch') return 'Pending Acceptance';
+  if (!raw) return 'Pending';
+  if (/^pending\s*dispatch$/i.test(raw)) return 'Pending Acceptance';
   return raw;
 }
 
 function getSubmissionStatusStyle(status) {
-  const s = String(status || '').toLowerCase();
+  const s = formatResidentStatusLabel(status).toLowerCase();
   if (s.includes('resolved') || s.includes('completed')) {
     return 'bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]';
   }
-  if (s.includes('verified') || s.includes('assigned') || s.includes('responding') || s.includes('dispatch') || s.includes('on scene') || s.includes('in progress')) {
+  if (s.includes('pending') || s.includes('awaiting')) {
+    return 'bg-amber-50 text-amber-800 border border-amber-200';
+  }
+  if (s.includes('verified') || s.includes('assigned') || s.includes('responding') || s.includes('en route') || s.includes('on scene') || s.includes('in progress')) {
     return 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]';
   }
   if (s.includes('rejected') || s.includes('cancelled') || s.includes('dismissed')) {
@@ -1225,7 +1228,7 @@ window.loadSubmittedReports = async function () {
       location: q.location || q.address || 'Barangay Bayanan',
       landmark: q.landmark || '',
       coordinates: q.coordinates || null,
-      status: formatSubmissionStatus(q.status || 'Pending'),
+      status: formatResidentStatusLabel(q.status || 'Pending'),
       assignedResponderId: q.assignedResponderId || null,
       assignedResponderName: q.assignedResponderName || null,
       assignedResponderCode: q.assignedResponderCode || null,
@@ -1380,8 +1383,8 @@ window.switchSubmissionDetailTab = function (tabName) {
     const isMatch = btn.getAttribute('data-sub-tab') === activeTab;
     btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     btn.className = isMatch
-      ? 'sub-detail-tab-btn px-3 py-2.5 border-b-2 border-[#2563EB] text-xs font-bold text-[#2563EB] whitespace-nowrap flex-shrink-0 transition-colors'
-      : 'sub-detail-tab-btn px-3 py-2.5 border-b-2 border-transparent text-xs font-semibold text-[#64748B] hover:text-[#202020] whitespace-nowrap flex-shrink-0 transition-colors';
+      ? 'sub-detail-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-[#2563EB] text-white shadow-sm flex-shrink-0 whitespace-nowrap transition-colors duration-200'
+      : 'sub-detail-tab-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold text-[#475569] hover:bg-slate-200/70 flex-shrink-0 whitespace-nowrap transition-colors duration-200';
   });
 
   tabs.forEach((t) => {
@@ -1391,18 +1394,23 @@ window.switchSubmissionDetailTab = function (tabName) {
 };
 
 function renderSubmissionDetailSections(item) {
-  // 1. Rescue extra fields
-  const rescueExtra = document.getElementById('sub-detail-rescue-extra');
+  // 1. Rescue extra fields & Submission Reference
+  const peopleWrap = document.getElementById('sub-detail-rescue-people-wrap');
+  const vulnWrap = document.getElementById('sub-detail-rescue-vuln-wrap');
   const peopleEl = document.getElementById('sub-detail-people');
   const vulnEl = document.getElementById('sub-detail-vulnerable');
-  if (rescueExtra) {
-    if (item.kind === 'rescue') {
-      rescueExtra.classList.remove('hidden');
-      if (peopleEl) peopleEl.textContent = item.peopleCountDisplay || 'Not specified';
-      if (vulnEl) vulnEl.textContent = item.vulnerableDetails || 'None specified';
-    } else {
-      rescueExtra.classList.add('hidden');
-    }
+  const refValueEl = document.getElementById('sub-detail-ref-value');
+  if (refValueEl) {
+    refValueEl.textContent = item.ref || '—';
+  }
+  const isRescueItem = item.kind === 'rescue';
+  if (peopleWrap) {
+    peopleWrap.classList.toggle('hidden', !isRescueItem);
+    if (isRescueItem && peopleEl) peopleEl.textContent = item.peopleCountDisplay || 'Not specified';
+  }
+  if (vulnWrap) {
+    vulnWrap.classList.toggle('hidden', !isRescueItem);
+    if (isRescueItem && vulnEl) vulnEl.textContent = item.vulnerableDetails || 'None specified';
   }
 
   // 2. Responder Information Tab
@@ -1429,7 +1437,7 @@ function renderSubmissionDetailSections(item) {
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           ${item.assignedUnit ? `<div><span class="text-[#777777] font-semibold">Unit / Team:</span> <strong class="text-[#202020]">${escapeHtmlSafe(item.assignedUnit)}</strong></div>` : ''}
-          <div><span class="text-[#777777] font-semibold">Operational Status:</span> <strong class="text-[#202020]">${escapeHtmlSafe(item.status || 'Active')}</strong></div>
+          <div><span class="text-[#777777] font-semibold">Operational Status:</span> <strong class="text-[#202020]">${escapeHtmlSafe(formatResidentStatusLabel(item.status || 'Active'))}</strong></div>
           ${timeRows}
         </div>
         <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2">
@@ -1531,7 +1539,6 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
   const statusBadge = document.getElementById('sub-detail-status-badge');
   const titleEl = document.getElementById('sub-detail-title');
   const refEl = document.getElementById('sub-detail-ref');
-  const overviewRefEl = document.getElementById('sub-detail-overview-ref');
   const catEl = document.getElementById('sub-detail-category');
   const locEl = document.getElementById('sub-detail-location');
   const dateEl = document.getElementById('sub-detail-date');
@@ -1545,21 +1552,20 @@ window.openSubmissionDetailModal = async function (index, initialTab = 'overview
   const msgLabel = document.getElementById('sub-detail-message-label');
   const msgUnread = document.getElementById('sub-detail-message-unread');
   const awaitingNotice = document.getElementById('sub-detail-awaiting-notice');
+  const displayStatus = formatResidentStatusLabel(item.status);
 
   if (typeBadge) {
     typeBadge.textContent = item.typeLabel;
     typeBadge.className = item.kind === 'rescue'
-      ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2] whitespace-nowrap'
-      : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-[#8A6800] border border-[#FFE872] whitespace-nowrap';
+      ? 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2] whitespace-nowrap'
+      : 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap';
   }
-  const displayStatus = formatSubmissionStatus(item.status);
   if (statusBadge) {
     statusBadge.textContent = displayStatus;
-    statusBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${getSubmissionStatusStyle(displayStatus)}`;
+    statusBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${getSubmissionStatusStyle(displayStatus)}`;
   }
   if (titleEl) titleEl.textContent = item.title;
   if (refEl) refEl.textContent = item.ref ? `Ref: ${item.ref}` : '';
-  if (overviewRefEl) overviewRefEl.textContent = item.ref || '—';
   if (catEl) catEl.textContent = item.category;
   if (locEl) locEl.textContent = item.location;
   if (dateEl) dateEl.textContent = formatSubmissionDate(item.submittedAt);

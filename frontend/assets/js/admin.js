@@ -686,10 +686,7 @@
       if (filterType === 'health_center') return fac.facilityType === 'Health Center';
       return true;
     });
-    const showHospitalsToggle = document.getElementById('map-toggle-hospitals');
-    const showFacilities = filterType === 'evacuation_center'
-      ? false
-      : (['facilities', 'hospital', 'health_center'].includes(filterType) || (showHospitalsToggle ? showHospitalsToggle.checked : true));
+    const showFacilities = ['all', 'facilities', 'hospital', 'health_center'].includes(filterType);
 
     const allEvacCenters = Array.isArray(state.overview.evacuationCenters) ? state.overview.evacuationCenters : [];
     const validEvacCenters = allEvacCenters.filter((evac) => Number.isFinite(Number(evac.latitude)) && Number.isFinite(Number(evac.longitude)));
@@ -5312,12 +5309,6 @@
     if (mapStatusSelect) {
       mapStatusSelect.addEventListener('change', (e) => {
         state.mapFilters.status = e.target.value;
-        renderMapMarkers();
-      });
-    }
-    const mapHospitalsToggle = document.getElementById('map-toggle-hospitals');
-    if (mapHospitalsToggle) {
-      mapHospitalsToggle.addEventListener('change', () => {
         renderMapMarkers();
       });
     }

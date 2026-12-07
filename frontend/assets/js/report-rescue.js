@@ -1199,6 +1199,7 @@ window.loadSubmittedReports = async function () {
       location: r.location || r.address || 'Barangay Bayanan',
       coordinates: r.coordinates || null,
       status: r.status || 'Pending Verification',
+      rawStatus: r.rawStatus || r.status || 'pending',
       reviewRemarks: r.reviewRemarks || '',
       submittedAt: r.submittedAt || r.created_at || r.createdAt || null,
       fullHref: ''
@@ -1245,6 +1246,8 @@ window.loadSubmittedReports = async function () {
 
     if (badgeEl) badgeEl.textContent = String(submittedRecordsCache.length);
     if (loadingEl) loadingEl.classList.add('hidden');
+
+    renderOngoingSubmissions(submittedRecordsCache);
 
     if (submittedRecordsCache.length === 0) {
       if (emptyEl) emptyEl.classList.remove('hidden');
@@ -1312,10 +1315,84 @@ window.loadSubmittedReports = async function () {
     console.error('[Report/Rescue] loadSubmittedReports failed:', err);
     if (loadingEl) loadingEl.classList.add('hidden');
     if (badgeEl) badgeEl.textContent = '0';
+    renderOngoingSubmissions([]);
     if (errorTextEl) errorTextEl.textContent = err.message || 'Unable to load submitted reports.';
     if (errorEl) errorEl.classList.remove('hidden');
   }
 };
+
+function isOngoingSubmission(item) {
+  if (!item) return false;
+  const closedStatuses = new Set(['resolved', 'completed', 'cancelled', 'false_alarm', 'dismissed', 'rejected']);
+  const raw = String(item.rawStatus || '').trim().toLowerCase();
+  const display = String(item.status || '').trim().toLowerCase();
+  if (closedStatuses.has(raw) || closedStatuses.has(display)) return false;
+  return true;
+}
+
+function renderOngoingSubmissions(allItems) {
+  const section = document.getElementById('ongoing-requests-section');
+  const listEl = document.getElementById('ongoing-requests-list');
+  const countEl = document.getElementById('ongoing-requests-count');
+  if (!section || !listEl) return;
+
+  const ongoingEntries = (Array.isArray(allItems) ? allItems : [])
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => isOngoingSubmission(item));
+
+  if (ongoingEntries.length === 0) {
+    listEl.innerHTML = '';
+    if (countEl) countEl.textContent = '0';
+    section.classList.add('hidden');
+    return;
+  }
+
+  if (countEl) countEl.textContent = `${ongoingEntries.length} Active`;
+  listEl.innerHTML = ongoingEntries.map(({ item, idx }) => {
+    const isRescue = item.kind === 'rescue';
+    const iconSvg = isRescue
+      ? `<svg class="w-4 h-4 text-[#D93636]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"></line><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line></svg>`
+      : `<svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`;
+    const iconWrapClass = isRescue
+      ? 'bg-[#FFF1F1] border-[#FFC2C2]'
+      : 'bg-blue-50 border-blue-200';
+    const typeBadgeClass = isRescue
+      ? 'bg-[#FFF1F1] text-[#D93636] border border-[#FFC2C2]'
+      : 'bg-slate-50 text-[#8A6800] border border-[#FFE872]';
+    const statusClass = getSubmissionStatusStyle(item.status);
+    const updatesArr = Array.isArray(item.updates) ? item.updates : [];
+    const latestTs = updatesArr.length
+      ? (updatesArr[updatesArr.length - 1].timestamp || item.submittedAt)
+      : item.submittedAt;
+    const dateLabel = formatSubmissionDate(latestTs);
+
+    return `
+      <button type="button" onclick="openSubmissionDetailModal(${idx})"
+        class="w-full text-left p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white hover:border-[#2563EB] active:scale-[0.995] transition-all flex items-start justify-between gap-3 focus:outline-none">
+        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+          <div class="w-8 h-8 rounded-md border ${iconWrapClass} flex items-center justify-center flex-shrink-0 mt-0.5">
+            ${iconSvg}
+          </div>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${typeBadgeClass}">${escapeHtmlSafe(item.typeLabel)}</span>
+              ${item.ref ? `<span class="font-mono text-[10px] font-bold text-[#475569]">${escapeHtmlSafe(item.ref)}</span>` : ''}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${statusClass}">${escapeHtmlSafe(item.status)}</span>
+            </div>
+            <p class="text-xs font-bold text-[#202020] truncate">${escapeHtmlSafe(item.title || item.category)}</p>
+            <p class="text-[11px] text-[#64748B] truncate">${escapeHtmlSafe(item.category)} · ${escapeHtmlSafe(item.location)}</p>
+            ${dateLabel ? `<p class="text-[10px] text-[#64748B]">${escapeHtmlSafe(dateLabel)}</p>` : ''}
+          </div>
+        </div>
+        <span class="text-[11px] font-semibold text-[#2563EB] flex-shrink-0 self-center whitespace-nowrap">
+          View Details ›
+        </span>
+      </button>
+    `;
+  }).join('');
+
+  section.classList.remove('hidden');
+}
 
 let activeSubmissionDetailTab = 'overview';
 

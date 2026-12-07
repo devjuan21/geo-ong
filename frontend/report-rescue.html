@@ -75,6 +75,18 @@
     <div class="gs-rr-grid">
       <div id="report-rescue-form-column" class="gs-rr-left space-y-4">
 
+      <!-- My Ongoing Reports & Rescue Requests (hidden when empty) -->
+      <section id="ongoing-requests-section" class="hidden bg-white rounded-lg border border-slate-200 p-3.5 sm:p-4 space-y-2.5 shadow-subtle" aria-label="My Ongoing Reports and Rescue Requests">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-[#2563EB] flex-shrink-0 animate-pulse" aria-hidden="true"></span>
+            <h2 class="text-xs sm:text-sm font-bold text-[#202020] truncate">My Ongoing Reports &amp; Rescue Requests</h2>
+          </div>
+          <span id="ongoing-requests-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex-shrink-0">0</span>
+        </div>
+        <div id="ongoing-requests-list" class="space-y-2"></div>
+      </section>
+
       <!-- Two Selection Cards (Responsive: Stacked on Mobile, Side-by-Side on Tablet/Desktop) -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <!-- Card 1: Incident Report -->
@@ -762,7 +774,7 @@
   <script src="./assets/js/store.js?v=20261126b"></script>
   <script src="./assets/js/toast.js"></script>
   <script src="./assets/js/components.js?v=20261207b"></script>
-  <script src="./assets/js/report-rescue.js?v=20261207a"></script>
+  <script src="./assets/js/report-rescue.js?v=20261207b"></script>
 </body>
 
 </html>

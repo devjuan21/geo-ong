@@ -30,14 +30,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Start automatic 10-second live GPS tracking without blocking genuine operational data loading
   startHomeLiveGps();
 
-  // Load all live homepage records (including shared My Ongoing Reports & Rescue Requests)
-  if (window.GeoSafeOngoingRequests) {
-    window.GeoSafeOngoingRequests.mount('home-ongoing-requests-section');
-  }
+  // Load all live homepage records
   await loadHomepageData();
 
   // Listen for real-time Socket.IO events to automatically refresh homepage data
   window.addEventListener('geosafe:realtime-update', () => {
+    loadHomeOngoingRequests();
     loadCommunityReports();
     loadHazardAlerts();
     loadEvacuationSummary();
@@ -85,8 +83,15 @@ function initIncidentMap() {
 /**
  * Fetch and render all live homepage data
  */
+async function loadHomeOngoingRequests() {
+  if (window.GeoSafeOngoingRequests && typeof window.GeoSafeOngoingRequests.loadAndRender === 'function') {
+    await window.GeoSafeOngoingRequests.loadAndRender('home-ongoing-requests-section', { force: true });
+  }
+}
+
 async function loadHomepageData() {
   await Promise.all([
+    loadHomeOngoingRequests(),
     loadCommunityReports(),
     loadHazardAlerts(),
     loadEvacuationSummary(),

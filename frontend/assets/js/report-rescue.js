@@ -1321,20 +1321,45 @@ window.loadSubmittedReports = async function () {
   }
 };
 
+function isOngoingSubmission(item) {
+  if (!item) return false;
+  const closedStatuses = new Set(['resolved', 'completed', 'cancelled', 'false_alarm', 'dismissed', 'rejected']);
+  const raw = String(item.rawStatus || '').trim().toLowerCase();
+  const display = String(item.status || '').trim().toLowerCase();
+  if (closedStatuses.has(raw) || closedStatuses.has(display)) return false;
+  return true;
+}
+
 function renderOngoingSubmissions(allItems) {
-  if (!window.GeoSafeOngoingRequests) return;
-  window.GeoSafeOngoingRequests.renderFromExisting('ongoing-requests-section', allItems, {
-    onOpenItem: (selected) => {
-      const idx = submittedRecordsCache.findIndex((rec) => {
-        if (rec.kind !== selected.kind) return false;
-        if (selected.dbId && rec.dbId) return String(rec.dbId) === String(selected.dbId);
-        return Boolean(selected.ref) && String(rec.ref) === String(selected.ref);
+  const section = document.getElementById('ongoing-requests-section');
+  if (!section) return;
+
+  const sourceList = Array.isArray(allItems) ? allItems : [];
+  if (window.GeoSafeOngoingRequests && typeof window.GeoSafeOngoingRequests.renderIntoSection === 'function') {
+    const ongoingItems = sourceList
+      .filter((item) => window.GeoSafeOngoingRequests.isOngoing(item))
+      .map((item) => {
+        const updatesArr = Array.isArray(item.updates) ? item.updates : [];
+        const latestTs = updatesArr.length
+          ? (updatesArr[updatesArr.length - 1].timestamp || item.submittedAt)
+          : item.submittedAt;
+        return { ...item, latestUpdateAt: latestTs };
       });
-      if (idx !== -1) {
-        window.openSubmissionDetailModal(idx);
-      }
-    },
-  });
+
+    window.GeoSafeOngoingRequests.renderIntoSection(section, ongoingItems, {
+      onSelect: (chosen) => {
+        const targetIdx = sourceList.findIndex(
+          (rec) => rec.kind === chosen.kind && String(rec.ref || rec.dbId) === String(chosen.ref || chosen.dbId)
+        );
+        if (targetIdx !== -1 && typeof window.openSubmissionDetailModal === 'function') {
+          window.openSubmissionDetailModal(targetIdx);
+        }
+      },
+    });
+    return;
+  }
+
+  section.classList.add('hidden');
 }
 
 let activeSubmissionDetailTab = 'overview';

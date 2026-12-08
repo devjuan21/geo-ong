@@ -389,10 +389,19 @@
     setInterval(update, 1000);
   }
 
-  function switchAdminSection(sectionKey) {
+  function switchAdminSection(sectionKey, opts = {}) {
     const validSections = ['dashboard', 'reports', 'responders', 'users', 'alerts', 'analytics', 'settings', 'audit', 'messages', 'facilities'];
     const target = validSections.includes(sectionKey) ? sectionKey : 'dashboard';
     state.currentSection = target;
+
+    if (!opts.skipHistory && typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+      const targetHash = `#${target}`;
+      if (window.location.hash !== targetHash) {
+        try {
+          window.history.pushState({ section: target }, '', targetHash);
+        } catch (_) {}
+      }
+    }
 
     validSections.forEach((sec) => {
       const panel = document.getElementById(`section-${sec}`);
@@ -447,9 +456,19 @@
     } else if (target === 'messages') {
       loadAdminConversationsList();
     } else if (target === 'facilities') {
-      switchSection('settings');
+      switchAdminSection('settings', opts);
       return;
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', (ev) => {
+      const hashKey = (window.location.hash || '').replace(/^#/, '');
+      const nextSection = (ev.state && ev.state.section) || hashKey || 'dashboard';
+      if (nextSection !== state.currentSection) {
+        switchAdminSection(nextSection, { skipHistory: true });
+      }
+    });
   }
 
   function navigateFromDashboardKpi(target, options = {}) {
@@ -458,7 +477,11 @@
       const type = options.type || 'all';
       state.reports.filters.status = status;
       state.reports.filters.type = type;
+      state.reports.filters.search = '';
       state.reports.pagination.page = 1;
+
+      const searchInput = document.getElementById('reports-search-input');
+      if (searchInput) searchInput.value = '';
 
       document.querySelectorAll('.report-filter-btn').forEach((b) => {
         const isMatch = (b.getAttribute('data-report-filter') || 'all') === status;
@@ -501,7 +524,7 @@
       }
     }
 
-    switchSection(target);
+    switchAdminSection(target);
   }
 
   // ============================================================================

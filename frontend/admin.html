@@ -626,7 +626,7 @@
 
         <!-- 6 Summary Statistics Cards (Uniform Responsive CSS Grid) -->
         <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'all', type: 'all' })"
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'all', type: 'incident' })"
             aria-label="Total Reports — open Incident Reports"
             class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Total Reports</span>
@@ -654,16 +654,16 @@
             <span id="stat-active-rescues" class="text-2xl font-bold text-[#D93636] tabular-nums mt-2 block">0</span>
           </button>
 
-          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('responders')"
-            aria-label="Available Responders — open Responder Management"
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('responders', { availability: 'on_duty' })"
+            aria-label="Available Responders — open Responder Management filtered to On Duty"
             class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Available
               Responders</span>
             <span id="stat-available-responders" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
           </button>
 
-          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('users')"
-            aria-label="Registered Residents — open User Management"
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('users', { role: 'resident', status: 'all', locationStatus: 'all' })"
+            aria-label="Registered Residents — open User Management filtered to Residents"
             class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Registered
               Residents</span>
@@ -969,6 +969,13 @@
               <p class="text-xs text-[#777777]">Manage active personnel, duty status, and emergency operations.</p>
             </div>
             <div class="flex items-center gap-2">
+              <select id="responders-availability-filter" aria-label="Filter responders by duty availability"
+                onchange="window.GeoSafeAdmin.loadRespondersList()"
+                class="h-9 px-3 rounded-md border border-slate-200 bg-slate-50 text-xs font-semibold text-[#202020]">
+                <option value="all">All Duty Statuses</option>
+                <option value="on_duty">Available (On Duty)</option>
+                <option value="off_duty">Off Duty / On Break</option>
+              </select>
               <button type="button" onclick="window.GeoSafeAdmin.loadRespondersList()"
                 class="h-9 px-3.5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-[#202020]">
                 Refresh
@@ -3826,7 +3833,7 @@
   </div>
 
   <script src="./assets/js/animated-counter.js?v=20261207a"></script>
-  <script src="./assets/js/admin.js?v=20261207d"></script>
+  <script src="./assets/js/admin.js?v=20261208a"></script>
   <script src="./assets/js/admin-analytics.js?v=20261207b"></script>
   <script src="./assets/js/admin-maintenance.js?v=20261125g"></script>
 </body>

@@ -469,6 +469,36 @@
 
       const typeSelect = document.getElementById('reports-type-select');
       if (typeSelect) typeSelect.value = type;
+    } else if (target === 'responders') {
+      const availSelect = document.getElementById('responders-availability-filter');
+      if (availSelect) {
+        availSelect.value = options.availability || 'all';
+      }
+    } else if (target === 'users') {
+      const role = options.role === 'responder' ? 'responder' : 'resident';
+      state.users.filters.role = role;
+      if (options.status !== undefined) {
+        state.users.filters.status = options.status;
+        const statusSel = document.getElementById('users-status-select');
+        if (statusSel) statusSel.value = options.status;
+      }
+      if (options.locationStatus !== undefined) {
+        state.users.filters.locationStatus = options.locationStatus;
+        const locSel = document.getElementById('users-location-filter-select');
+        if (locSel) locSel.value = options.locationStatus;
+      }
+      state.users.pagination.page = 1;
+      const btnRes = document.getElementById('users-tab-residents');
+      const btnResp = document.getElementById('users-tab-responders');
+      if (btnRes && btnResp) {
+        if (role === 'resident') {
+          btnRes.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg bg-[#202020] text-[#FFF9E8] font-bold';
+          btnResp.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg text-[#555555] hover:text-[#202020] font-bold';
+        } else {
+          btnRes.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg text-[#555555] hover:text-[#202020] font-bold';
+          btnResp.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg bg-[#202020] text-[#FFF9E8] font-bold';
+        }
+      }
     }
 
     switchSection(target);
@@ -2300,12 +2330,21 @@
         document.getElementById('stat-resp-active').textContent = activeDispatches;
       }
 
+      const availFilter = document.getElementById('responders-availability-filter')?.value || 'all';
+      const visibleResponders = state.responders.items.filter((r) => {
+        if (availFilter === 'on_duty') return r.availabilityStatus === 'On Duty';
+        if (availFilter === 'off_duty') return r.availabilityStatus !== 'On Duty';
+        return true;
+      });
+
       if (emptyEl) {
-        emptyEl.classList.toggle('hidden', state.responders.items.length > 0);
-        emptyEl.innerHTML = '<p class="text-xs font-semibold text-[#777777]">No responders registered.</p>';
+        emptyEl.classList.toggle('hidden', visibleResponders.length > 0);
+        emptyEl.innerHTML = availFilter === 'on_duty'
+          ? '<p class="text-xs font-semibold text-[#777777]">No responders are currently On Duty.</p>'
+          : '<p class="text-xs font-semibold text-[#777777]">No responders registered.</p>';
       }
 
-      state.responders.items.forEach((r) => {
+      visibleResponders.forEach((r) => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 transition-colors';
         const status = r.availabilityStatus === 'Unavailable' ? 'On Break' : (r.availabilityStatus || 'Off Duty');

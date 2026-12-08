@@ -26,11 +26,20 @@
 
     /* Synchronized smooth transitions for desktop sidebar and main layout wrapper */
     #admin-sidebar {
-      transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      transition:
+        width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        background-color 300ms ease-in-out,
+        color 300ms ease-in-out,
+        border-color 300ms ease-in-out,
+        box-shadow 300ms ease-in-out;
     }
 
     #admin-layout-wrapper {
-      transition: padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      transition:
+        padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        background-color 300ms ease-in-out,
+        color 300ms ease-in-out;
       min-width: 0 !important;
       max-width: 100% !important;
     }
@@ -279,7 +288,7 @@
       z-index: 30;
     }
   </style>
-  <script src="./assets/js/theme.js?v=20261207a"></script>
+  <script src="./assets/js/theme.js?v=20261208a"></script>
 </head>
 
 <body

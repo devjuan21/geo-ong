@@ -9,12 +9,19 @@
 
   var STORAGE_KEY = 'geosafe_theme';
   var TRANSITION_CLASS = 'gs-theme-transitioning';
-  var TRANSITION_DURATION_MS = 320;
+  var TRANSITION_DURATION_MS = 360;
   var transitionTimer = null;
 
   var mediaQuery = typeof global.matchMedia === 'function'
     ? global.matchMedia('(prefers-color-scheme: dark)')
     : null;
+
+  function prefersReducedMotion() {
+    return Boolean(
+      typeof global.matchMedia === 'function' &&
+      global.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
 
   function getSavedPreference() {
     try {
@@ -36,16 +43,22 @@
     var root = document.documentElement;
     if (!root) return;
 
-    if (animate) {
+    var shouldAnimate = Boolean(animate) && !prefersReducedMotion();
+
+    if (shouldAnimate) {
       if (transitionTimer) {
         clearTimeout(transitionTimer);
         transitionTimer = null;
       }
       root.classList.add(TRANSITION_CLASS);
+      // Force style flush so browsers register starting colors with transitions active
+      void root.offsetWidth;
       transitionTimer = setTimeout(function () {
         root.classList.remove(TRANSITION_CLASS);
         transitionTimer = null;
       }, TRANSITION_DURATION_MS);
+    } else if (!animate) {
+      root.classList.remove(TRANSITION_CLASS);
     }
 
     root.classList.toggle('dark', isDark);

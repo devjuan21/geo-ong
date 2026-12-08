@@ -765,10 +765,17 @@ html.gs-theme-transitioning nav,
 html.gs-theme-transitioning aside,
 html.gs-theme-transitioning main,
 html.gs-theme-transitioning section,
+html.gs-theme-transitioning article,
 html.gs-theme-transitioning footer,
 html.gs-theme-transitioning div,
 html.gs-theme-transitioning p,
 html.gs-theme-transitioning span,
+html.gs-theme-transitioning strong,
+html.gs-theme-transitioning b,
+html.gs-theme-transitioning em,
+html.gs-theme-transitioning small,
+html.gs-theme-transitioning code,
+html.gs-theme-transitioning pre,
 html.gs-theme-transitioning h1,
 html.gs-theme-transitioning h2,
 html.gs-theme-transitioning h3,
@@ -776,6 +783,8 @@ html.gs-theme-transitioning h4,
 html.gs-theme-transitioning h5,
 html.gs-theme-transitioning h6,
 html.gs-theme-transitioning label,
+html.gs-theme-transitioning fieldset,
+html.gs-theme-transitioning form,
 html.gs-theme-transitioning a,
 html.gs-theme-transitioning button,
 html.gs-theme-transitioning input,
@@ -796,19 +805,39 @@ html.gs-theme-transitioning .leaflet-popup-content-wrapper,
 html.gs-theme-transitioning .leaflet-popup-tip,
 html.gs-theme-transitioning .leaflet-tooltip {
   transition:
-    background-color 300ms ease,
-    color 300ms ease,
-    border-color 300ms ease,
-    box-shadow 300ms ease !important;
+    background-color 300ms ease-in-out,
+    color 300ms ease-in-out,
+    border-color 300ms ease-in-out,
+    box-shadow 300ms ease-in-out !important;
 }
 
-html.gs-theme-transitioning svg text,
-html.gs-theme-transitioning svg line {
-  transition: fill 300ms ease, stroke 300ms ease;
+html.gs-theme-transitioning #admin-sidebar {
+  transition:
+    width 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 300ms ease-in-out,
+    color 300ms ease-in-out,
+    border-color 300ms ease-in-out,
+    box-shadow 300ms ease-in-out !important;
+}
+
+html.gs-theme-transitioning #admin-layout-wrapper {
+  transition:
+    padding-left 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 300ms ease-in-out,
+    color 300ms ease-in-out !important;
+}
+
+html.gs-theme-transitioning svg,
+html.gs-theme-transitioning svg * {
+  transition:
+    fill 300ms ease-in-out,
+    stroke 300ms ease-in-out,
+    color 300ms ease-in-out !important;
 }
 
 html.gs-theme-transitioning .leaflet-tile-pane {
-  transition: filter 300ms ease;
+  transition: filter 300ms ease-in-out !important;
 }
 
 /* Theme Toggle Dual-Icon Rotation & Fade (zero layout shift) */
@@ -857,6 +886,7 @@ html.dark .gs-theme-icon-sun {
 @media (prefers-reduced-motion: reduce) {
   html.gs-theme-transitioning,
   html.gs-theme-transitioning *,
+  html.gs-theme-transitioning svg *,
   .gs-theme-icon-sun,
   .gs-theme-icon-moon {
     transition-duration: 0.01ms !important;

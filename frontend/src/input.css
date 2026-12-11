@@ -138,10 +138,39 @@
 @media (min-width: 1024px) {
   body.resident-layout {
     padding-left: 15rem !important; /* 240px sidebar width */
+    transition: padding-left 250ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   body.resident-layout #geosafe-top-header {
     left: 15rem !important;
     width: calc(100% - 15rem) !important;
+    transition: left 250ms cubic-bezier(0.4, 0, 0.2, 1), width 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  body.resident-layout.gs-res-sidebar-collapsed {
+    padding-left: 4.75rem !important; /* 76px collapsed sidebar width */
+  }
+  body.resident-layout.gs-res-sidebar-collapsed #geosafe-top-header {
+    left: 4.75rem !important;
+    width: calc(100% - 4.75rem) !important;
+  }
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar {
+    width: 4.75rem !important;
+  }
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-nav-label,
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-group-label,
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-brand-text,
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-footer-text {
+    display: none !important;
+  }
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-nav-link {
+    justify-content: center;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-brand-wrap,
+  body.resident-layout.gs-res-sidebar-collapsed #resident-desktop-sidebar .gs-res-footer-wrap {
+    justify-content: center;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
   }
 }
 
@@ -344,4 +373,1011 @@ td,
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
     pointer-events: none;
   }
+}
+
+/* ==========================================================================
+   GeoSafe Material Design 3 & UI/UX Pro Max — Dark Mode Design System
+   Tonal surface hierarchy (#0B1220 -> #111A2E -> #162138 -> #1D2A45 -> #243454)
+   ========================================================================== */
+:root {
+  --md-sys-color-surface: #F8FAFC;
+  --md-sys-color-surface-container-low: #F1F5F9;
+  --md-sys-color-surface-container: #FFFFFF;
+  --md-sys-color-surface-container-high: #F8FAFC;
+  --md-sys-color-surface-container-highest: #E2E8F0;
+  --md-sys-color-on-surface: #0F172A;
+  --md-sys-color-on-surface-variant: #475569;
+  --md-sys-color-outline: #CBD5E1;
+  --md-sys-color-outline-variant: #E2E8F0;
+  --md-sys-color-primary: #164579;
+  --md-sys-color-accent: #F5B900;
+}
+
+html.dark {
+  color-scheme: dark;
+  --md-sys-color-surface: #0B1220;
+  --md-sys-color-surface-container-low: #111A2E;
+  --md-sys-color-surface-container: #162138;
+  --md-sys-color-surface-container-high: #1D2A45;
+  --md-sys-color-surface-container-highest: #243454;
+  --md-sys-color-on-surface: #F1F5F9;
+  --md-sys-color-on-surface-variant: #94A3B8;
+  --md-sys-color-outline: #334155;
+  --md-sys-color-outline-variant: #1E293B;
+  --md-sys-color-primary: #60A5FA;
+  --md-sys-color-accent: #F5B900;
+}
+
+html.dark body,
+html.dark body.resident-layout,
+html.dark body.gs-resp-shell {
+  background-color: var(--md-sys-color-surface) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+/* Accessible keyboard focus in Dark Mode */
+html.dark button:focus-visible,
+html.dark a:focus-visible,
+html.dark input:focus-visible,
+html.dark select:focus-visible,
+html.dark textarea:focus-visible {
+  outline: 2px solid var(--md-sys-color-accent);
+  outline-offset: 2px;
+}
+
+/* Autofill override in Dark Mode */
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus,
+html.dark input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--md-sys-color-surface-container-high) inset !important;
+  -webkit-text-fill-color: var(--md-sys-color-on-surface) !important;
+}
+
+/* Custom Scrollbar in Dark Mode */
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #334155;
+}
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
+}
+
+/* Core Surface Mappings (static + dynamically rendered templates) */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
+html.dark .gs-panel,
+html.dark .gs-stat-card {
+  background-color: var(--md-sys-color-surface-container) !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-\[\#F7F7F7\],
+html.dark .bg-\[\#FBFBFA\],
+html.dark .gs-panel-muted,
+html.dark .gs-typing-indicator {
+  background-color: var(--md-sys-color-surface-container-low) !important;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-\[\#F1F5F9\],
+html.dark .bg-\[\#F1F5F9\]\/70,
+html.dark .bg-\[\#EEEEEE\] {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+}
+
+html.dark .bg-slate-200 {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+
+/* Interactive Hover Surfaces */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-\[\#F1F5F9\]:hover,
+html.dark .hover\:bg-\[\#F8FAFC\]:hover {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+}
+html.dark .hover\:bg-slate-200:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+
+/* Borders & Dividers */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-300,
+html.dark .border-slate-100,
+html.dark .border-\[\#EEEEEE\],
+html.dark .border-\[\#CBD5E1\],
+html.dark .border-\[\#E2E8F0\],
+html.dark .border-\[\#F1F5F9\],
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-\[\#EEEEEE\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--md-sys-color-outline) !important;
+}
+
+/* Text Hierarchy */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-\[\#0F172A\],
+html.dark .text-\[\#0f172a\],
+html.dark .text-\[\#202020\],
+html.dark .text-\[\#172033\],
+html.dark .text-\[\#1E293B\],
+html.dark .text-\[\#1e293b\],
+html.dark .text-\[\#101D35\],
+html.dark .text-\[\#0B203B\],
+html.dark .gs-stat-value,
+html.dark .gs-section-title {
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-\[\#334155\],
+html.dark .text-\[\#404040\],
+html.dark .text-\[\#475569\],
+html.dark .text-\[\#555555\] {
+  color: #CBD5E1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400,
+html.dark .text-\[\#64748B\],
+html.dark .text-\[\#777777\],
+html.dark .gs-stat-label {
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+
+/* Keep dark-ink text on bright yellow/amber primary badges & buttons */
+html.dark .bg-\[\#F5B900\],
+html.dark .bg-\[\#F5B900\] *,
+html.dark .bg-amber-500,
+html.dark .bg-amber-500 *,
+html.dark .gs-btn-amber,
+html.dark .gs-btn-amber * {
+  color: #0F172A !important;
+}
+
+/* Primary Navy Links & Brand Accents on Dark Surfaces */
+html.dark .text-\[\#164579\],
+html.dark .text-\[\#0A58CA\] {
+  color: #60A5FA !important;
+}
+
+/* Form Controls (Inputs, Selects, Textareas) */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark select,
+html.dark textarea {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border-color: var(--md-sys-color-outline) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* Secondary & Subtle Buttons */
+html.dark .gs-btn-secondary {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+html.dark .gs-btn-secondary:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+html.dark .gs-btn-primary {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+html.dark .gs-btn-primary:hover {
+  background-color: #1D4ED8 !important;
+}
+
+/* Semantic Status Containers (Success, Warning, Danger, Info) */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-\[\#ECFDF5\],
+html.dark .bg-\[\#F0FDF4\],
+html.dark .bg-teal-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+html.dark .border-emerald-200,
+html.dark .border-emerald-300,
+html.dark .border-\[\#A7F3D0\],
+html.dark .border-teal-200,
+html.dark .border-teal-200\/80 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+html.dark .text-emerald-600,
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-\[\#047857\],
+html.dark .text-\[\#278653\],
+html.dark .text-\[\#0D9488\] {
+  color: #34D399 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/95,
+html.dark .bg-amber-100,
+html.dark .bg-\[\#FFFDF0\],
+html.dark .bg-\[\#FFF9E8\],
+html.dark .bg-\[\#FFF8E1\],
+html.dark .bg-\[\#FFF3D0\] {
+  background-color: rgba(245, 185, 0, 0.14) !important;
+}
+html.dark .border-amber-200,
+html.dark .border-\[\#FFE872\],
+html.dark .border-\[\#FFD54F\] {
+  border-color: rgba(251, 191, 36, 0.38) !important;
+}
+html.dark .text-amber-600,
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-\[\#8A6800\] {
+  color: #FBBF24 !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-50\/70,
+html.dark .bg-\[\#FFF1F1\],
+html.dark .bg-\[\#FFE0E0\] {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+}
+html.dark .border-red-200,
+html.dark .border-\[\#FFC2C2\] {
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+html.dark .text-red-600,
+html.dark .text-red-700,
+html.dark .text-red-800,
+html.dark .text-\[\#b91c1c\],
+html.dark .text-\[\#D93636\],
+html.dark .text-\[\#9f1239\] {
+  color: #F87171 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-50\/70,
+html.dark .bg-blue-100,
+html.dark .bg-\[\#EFF6FF\],
+html.dark .bg-sky-50 {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+}
+html.dark .border-blue-200,
+html.dark .border-\[\#BFDBFE\],
+html.dark .border-sky-200 {
+  border-color: rgba(96, 165, 250, 0.35) !important;
+}
+html.dark .text-blue-600,
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-\[\#1D4ED8\],
+html.dark .text-sky-800 {
+  color: #60A5FA !important;
+}
+
+/* Advisory Category Badges in Dark Mode */
+html.dark [data-advisory-color="blue"] { background-color: rgba(59, 130, 246, 0.18) !important; color: #93C5FD !important; border-color: rgba(96, 165, 250, 0.4) !important; }
+html.dark [data-advisory-color="cyan"] { background-color: rgba(6, 182, 212, 0.18) !important; color: #67E8F9 !important; border-color: rgba(34, 211, 238, 0.4) !important; }
+html.dark [data-advisory-color="indigo"] { background-color: rgba(99, 102, 241, 0.18) !important; color: #A5B4FC !important; border-color: rgba(129, 140, 248, 0.4) !important; }
+html.dark [data-advisory-color="amber"] { background-color: rgba(245, 185, 0, 0.16) !important; color: #FCD34D !important; border-color: rgba(251, 191, 36, 0.4) !important; }
+html.dark [data-advisory-color="red"] { background-color: rgba(239, 68, 68, 0.18) !important; color: #FCA5A5 !important; border-color: rgba(248, 113, 113, 0.4) !important; }
+html.dark [data-advisory-color="orange"] { background-color: rgba(249, 115, 22, 0.18) !important; color: #FDBA74 !important; border-color: rgba(251, 146, 60, 0.4) !important; }
+html.dark [data-advisory-color="green"] { background-color: rgba(16, 185, 129, 0.16) !important; color: #6EE7B7 !important; border-color: rgba(52, 211, 153, 0.4) !important; }
+html.dark [data-advisory-color="purple"] { background-color: rgba(168, 85, 247, 0.18) !important; color: #D8B4FE !important; border-color: rgba(192, 132, 252, 0.4) !important; }
+html.dark [data-advisory-color="gray"] { background-color: rgba(148, 163, 184, 0.16) !important; color: #CBD5E1 !important; border-color: rgba(148, 163, 184, 0.35) !important; }
+
+/* Mobile Fullscreen Messaging Panels */
+@media (max-width: 1023.98px) {
+  html.dark body.gs-chat-fullscreen #messages-thread-panel,
+  html.dark body.gs-admin-messages-mobile #section-messages {
+    background-color: var(--md-sys-color-surface) !important;
+  }
+}
+
+/* Badge border alignment on dark bottom nav */
+html.dark #geosafe-bottom-nav .gs-msg-badge,
+html.dark #header-notif-badge {
+  border-color: var(--md-sys-color-surface-container) !important;
+}
+
+/* Leaflet Maps — Dark Mode Tile Filter & Readable Controls/Popups */
+html.dark .leaflet-container {
+  background-color: #0F172A !important;
+}
+html.dark .leaflet-tile-pane {
+  filter: brightness(0.76) invert(1) contrast(1.06) hue-rotate(195deg) saturate(0.45);
+}
+html.dark .leaflet-control-zoom a,
+html.dark .leaflet-bar a {
+  background-color: var(--md-sys-color-surface-container) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border-color: var(--md-sys-color-outline) !important;
+}
+html.dark .leaflet-control-zoom a:hover,
+html.dark .leaflet-bar a:hover {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+}
+html.dark .leaflet-control-attribution {
+  color: #94A3B8 !important;
+  background-color: rgba(15, 23, 42, 0.85) !important;
+  border-color: rgba(51, 65, 85, 0.8) !important;
+}
+html.dark .leaflet-control-attribution a {
+  color: #CBD5E1 !important;
+}
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: var(--md-sys-color-surface-container) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border: 1px solid var(--md-sys-color-outline);
+}
+html.dark .leaflet-popup-close-button {
+  color: var(--md-sys-color-on-surface-variant) !important;
+}
+html.dark .leaflet-tooltip {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  border-color: var(--md-sys-color-outline) !important;
+}
+
+/* SVG Analytics Charts & Theme Toggle Button */
+html.dark svg text[fill="#64748b"] {
+  fill: #94A3B8;
+}
+html.dark svg line[stroke="#cbd5e1"] {
+  stroke: #334155;
+}
+html.dark .gs-theme-toggle {
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  border-color: var(--md-sys-color-outline) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+html.dark .gs-theme-toggle:hover {
+  background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+
+/* ==========================================================================
+   Smooth Light/Dark Mode Transitions (250-350ms, scoped to theme properties)
+   Activated only during active theme switch to avoid FOUC on initial load.
+   ========================================================================== */
+html.gs-theme-transitioning,
+html.gs-theme-transitioning body,
+html.gs-theme-transitioning header,
+html.gs-theme-transitioning nav,
+html.gs-theme-transitioning aside,
+html.gs-theme-transitioning main,
+html.gs-theme-transitioning section,
+html.gs-theme-transitioning article,
+html.gs-theme-transitioning footer,
+html.gs-theme-transitioning div,
+html.gs-theme-transitioning p,
+html.gs-theme-transitioning span,
+html.gs-theme-transitioning strong,
+html.gs-theme-transitioning b,
+html.gs-theme-transitioning em,
+html.gs-theme-transitioning small,
+html.gs-theme-transitioning code,
+html.gs-theme-transitioning pre,
+html.gs-theme-transitioning h1,
+html.gs-theme-transitioning h2,
+html.gs-theme-transitioning h3,
+html.gs-theme-transitioning h4,
+html.gs-theme-transitioning h5,
+html.gs-theme-transitioning h6,
+html.gs-theme-transitioning label,
+html.gs-theme-transitioning fieldset,
+html.gs-theme-transitioning form,
+html.gs-theme-transitioning a,
+html.gs-theme-transitioning button,
+html.gs-theme-transitioning input,
+html.gs-theme-transitioning select,
+html.gs-theme-transitioning textarea,
+html.gs-theme-transitioning table,
+html.gs-theme-transitioning thead,
+html.gs-theme-transitioning tbody,
+html.gs-theme-transitioning tr,
+html.gs-theme-transitioning th,
+html.gs-theme-transitioning td,
+html.gs-theme-transitioning ul,
+html.gs-theme-transitioning li,
+html.gs-theme-transitioning .leaflet-container,
+html.gs-theme-transitioning .leaflet-control-zoom a,
+html.gs-theme-transitioning .leaflet-control-attribution,
+html.gs-theme-transitioning .leaflet-popup-content-wrapper,
+html.gs-theme-transitioning .leaflet-popup-tip,
+html.gs-theme-transitioning .leaflet-tooltip {
+  transition:
+    background-color 300ms ease-in-out,
+    color 300ms ease-in-out,
+    border-color 300ms ease-in-out,
+    box-shadow 300ms ease-in-out !important;
+}
+
+html.gs-theme-transitioning #admin-sidebar {
+  transition:
+    width 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 300ms ease-in-out,
+    color 300ms ease-in-out,
+    border-color 300ms ease-in-out,
+    box-shadow 300ms ease-in-out !important;
+}
+
+html.gs-theme-transitioning #admin-layout-wrapper {
+  transition:
+    padding-left 250ms cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 300ms ease-in-out,
+    color 300ms ease-in-out !important;
+}
+
+html.gs-theme-transitioning svg,
+html.gs-theme-transitioning svg * {
+  transition:
+    fill 300ms ease-in-out,
+    stroke 300ms ease-in-out,
+    color 300ms ease-in-out !important;
+}
+
+html.gs-theme-transitioning .leaflet-tile-pane {
+  transition: filter 300ms ease-in-out !important;
+}
+
+/* Theme Toggle Dual-Icon Rotation & Fade (zero layout shift) */
+.gs-theme-icon-stack {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.gs-theme-icon-sun,
+.gs-theme-icon-moon {
+  position: absolute;
+  inset: 0;
+  width: 1rem;
+  height: 1rem;
+  transition:
+    opacity 280ms ease,
+    transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: opacity, transform;
+}
+
+/* Light Mode: show Moon (click to switch to Dark) */
+.gs-theme-icon-moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+.gs-theme-icon-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.75);
+}
+
+/* Dark Mode: show Sun (click to switch to Light) */
+html.dark .gs-theme-icon-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.75);
+}
+html.dark .gs-theme-icon-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.gs-theme-transitioning,
+  html.gs-theme-transitioning *,
+  html.gs-theme-transitioning svg *,
+  .gs-theme-icon-sun,
+  .gs-theme-icon-moon {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* ==========================================================================
+   Resident Rescue / Submission Detail Modal — Fixed Consistent Dimensions
+   ========================================================================== */
+.rescue-modal {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 100%;
+  max-width: 42rem;
+  height: min(680px, calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .rescue-modal {
+    height: min(740px, calc(100dvh - 32px));
+  }
+}
+
+.rescue-modal__tabs {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rescue-modal__content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   Admin Reports & Analytics — Dark Mode Surface, Chart & Control Parity
+   ========================================================================== */
+html.dark #section-analytics button.bg-\[\#0f172a\],
+html.dark #analytics-drilldown-modal button.bg-\[\#0f172a\] {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+  border-color: #2563EB !important;
+}
+
+html.dark #section-analytics button.bg-\[\#0f172a\]:hover,
+html.dark #analytics-drilldown-modal button.bg-\[\#0f172a\]:hover {
+  background-color: #1D4ED8 !important;
+}
+
+html.dark #section-analytics button.hover\:border-\[\#164579\]:hover {
+  border-color: #60A5FA !important;
+}
+
+html.dark #section-analytics button:disabled,
+html.dark #analytics-drilldown-modal button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+html.dark #analytics-daily-tooltip,
+html.dark #analytics-monthly-stacked-tooltip,
+html.dark .gs-doughnut-tooltip {
+  background-color: #0B1220 !important;
+  color: #F1F5F9 !important;
+  border: 1px solid var(--md-sys-color-outline) !important;
+  box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark .gs-doughnut-legend-item.is-selected {
+  background-color: rgba(245, 185, 0, 0.16) !important;
+  border-color: #F5B900 !important;
+}
+
+html.dark #section-analytics .hover\:ring-\[\#0f172a\]:hover {
+  --tw-ring-color: #60A5FA !important;
+}
+
+/* SVG Charts (Trends, Stacked Category, Doughnut) in Dark Mode */
+html.dark #section-analytics svg text[fill="#0f172a"],
+html.dark #section-analytics svg text[fill="#0F172A"] {
+  fill: var(--md-sys-color-on-surface) !important;
+}
+
+html.dark #section-analytics svg text[fill="#334155"],
+html.dark #section-analytics svg text[fill="#475569"] {
+  fill: #CBD5E1 !important;
+}
+
+html.dark #section-analytics svg text[fill="#64748b"],
+html.dark #section-analytics svg text[fill="#64748B"],
+html.dark #section-analytics svg text[fill="#94A3B8"] {
+  fill: var(--md-sys-color-on-surface-variant) !important;
+}
+
+html.dark #section-analytics svg line[stroke="#e2e8f0"],
+html.dark #section-analytics svg line[stroke="#E2E8F0"] {
+  stroke: var(--md-sys-color-outline-variant) !important;
+}
+
+html.dark #section-analytics svg line[stroke="#cbd5e1"],
+html.dark #section-analytics svg line[stroke="#94a3b8"],
+html.dark #section-analytics svg line[stroke="#94A3B8"] {
+  stroke: var(--md-sys-color-outline) !important;
+}
+
+html.dark #section-analytics svg rect[stroke="#FFFFFF"] {
+  stroke: var(--md-sys-color-surface-container) !important;
+}
+
+html.dark #section-analytics svg rect[fill="#0A58CA"] {
+  fill: #3B82F6 !important;
+}
+
+html.dark #section-analytics svg rect[fill="#0A58CA"]:hover {
+  fill: #60A5FA !important;
+}
+
+/* ==========================================================================
+   Admin Analytics Drill-Down Modal — Independent Scroll & Fixed Chrome
+   ========================================================================== */
+.analytics-detail-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(1000px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .analytics-detail-modal {
+    width: min(1000px, calc(100vw - 32px));
+    max-height: min(760px, calc(100dvh - 40px));
+  }
+}
+
+.analytics-detail-modal__header,
+.analytics-detail-modal__footer {
+  flex-shrink: 0;
+}
+
+.analytics-detail-modal__body {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   Dedicated Print Stylesheet — Admin Reports & Analytics (A4 Clean White)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm 11mm 14mm 11mm;
+}
+
+@media print {
+  html,
+  html.dark,
+  body,
+  html.dark body {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide screen-only navigation, headers, modals, and interactive controls */
+  #admin-sidebar,
+  #admin-layout-wrapper > header,
+  #admin-loading,
+  #admin-unauthorized,
+  #analytics-drilldown-modal,
+  #maintenance-modal,
+  #gs-toast-container,
+  .gs-print-hide {
+    display: none !important;
+  }
+
+  #admin-layout-wrapper {
+    padding-left: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+  }
+
+  #admin-layout-wrapper > main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Reset Dark Mode surfaces & text back to crisp white/dark-ink for print */
+  html.dark #section-analytics,
+  html.dark #section-analytics .bg-white,
+  html.dark #section-analytics .bg-slate-50,
+  html.dark #section-analytics .bg-slate-50\/70,
+  html.dark #section-analytics .bg-slate-100,
+  #section-analytics,
+  #section-analytics .bg-white,
+  #section-analytics .bg-slate-50,
+  #section-analytics .bg-slate-50\/70,
+  #section-analytics .bg-slate-100 {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  #section-analytics,
+  #section-analytics * {
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
+  }
+
+  html.dark #section-analytics .bg-emerald-50,
+  #section-analytics .bg-emerald-50 { background-color: #ECFDF5 !important; }
+  html.dark #section-analytics .bg-amber-50,
+  #section-analytics .bg-amber-50 { background-color: #FFFBEB !important; }
+  html.dark #section-analytics .bg-blue-50,
+  #section-analytics .bg-blue-50 { background-color: #EFF6FF !important; }
+
+  /* Ensure heatmap & dark-filled badges remain readable even if background graphics are off */
+  #section-analytics .bg-\[\#164579\],
+  #section-analytics .bg-\[\#3b82f6\],
+  #section-analytics .bg-blue-100 {
+    background-color: #EFF6FF !important;
+    border: 1px solid #93C5FD !important;
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+  }
+
+  #section-analytics .text-slate-600,
+  #section-analytics .text-slate-500,
+  #section-analytics .text-slate-400,
+  #section-analytics .text-\[\#64748B\],
+  #section-analytics .text-\[\#777777\],
+  html.dark #section-analytics .text-slate-600,
+  html.dark #section-analytics .text-slate-500,
+  html.dark #section-analytics .text-slate-400 {
+    color: #475569 !important;
+    -webkit-text-fill-color: #475569 !important;
+  }
+
+  #section-analytics .text-emerald-700,
+  #section-analytics .text-emerald-800,
+  html.dark #section-analytics .text-emerald-700,
+  html.dark #section-analytics .text-emerald-800 {
+    color: #047857 !important;
+    -webkit-text-fill-color: #047857 !important;
+  }
+
+  #section-analytics .text-amber-700,
+  #section-analytics .text-amber-800,
+  #section-analytics .text-amber-600,
+  html.dark #section-analytics .text-amber-700,
+  html.dark #section-analytics .text-amber-800,
+  html.dark #section-analytics .text-amber-600 {
+    color: #B45309 !important;
+    -webkit-text-fill-color: #B45309 !important;
+  }
+
+  #section-analytics .text-\[\#b91c1c\],
+  #section-analytics .text-\[\#D93636\],
+  html.dark #section-analytics .text-\[\#b91c1c\],
+  html.dark #section-analytics .text-\[\#D93636\] {
+    color: #B91C1C !important;
+    -webkit-text-fill-color: #B91C1C !important;
+  }
+
+  #section-analytics .text-\[\#0A58CA\],
+  #section-analytics .text-\[\#164579\],
+  html.dark #section-analytics .text-\[\#0A58CA\],
+  html.dark #section-analytics .text-\[\#164579\] {
+    color: #164579 !important;
+    -webkit-text-fill-color: #164579 !important;
+  }
+
+  #section-analytics .border-slate-200,
+  #section-analytics .border-slate-300,
+  #section-analytics .border-slate-100,
+  html.dark #section-analytics .border-slate-200,
+  html.dark #section-analytics .border-slate-300,
+  html.dark #section-analytics .border-slate-100 {
+    border-color: #CBD5E1 !important;
+  }
+
+  /* Reset Leaflet dark tile filter in print */
+  html.dark .leaflet-tile-pane {
+    filter: none !important;
+  }
+  html.dark .leaflet-container {
+    background-color: #F1F5F9 !important;
+  }
+
+  /* SVG Charts: crisp dark labels & subtle gridlines on white paper */
+  #section-analytics svg text,
+  html.dark #section-analytics svg text {
+    fill: #0F172A !important;
+    opacity: 1 !important;
+  }
+  #section-analytics svg text[fill="#64748b"],
+  #section-analytics svg text[fill="#64748B"],
+  #section-analytics svg text[fill="#94A3B8"],
+  html.dark #section-analytics svg text[fill="#64748b"],
+  html.dark #section-analytics svg text[fill="#64748B"],
+  html.dark #section-analytics svg text[fill="#94A3B8"] {
+    fill: #475569 !important;
+  }
+  #section-analytics svg line[stroke="#e2e8f0"],
+  #section-analytics svg line[stroke="#E2E8F0"],
+  html.dark #section-analytics svg line[stroke="#e2e8f0"],
+  html.dark #section-analytics svg line[stroke="#E2E8F0"] { stroke: #E2E8F0 !important; }
+  #section-analytics svg line[stroke="#cbd5e1"],
+  #section-analytics svg line[stroke="#94a3b8"],
+  #section-analytics svg line[stroke="#94A3B8"],
+  html.dark #section-analytics svg line[stroke="#cbd5e1"],
+  html.dark #section-analytics svg line[stroke="#94a3b8"],
+  html.dark #section-analytics svg line[stroke="#94A3B8"] { stroke: #94A3B8 !important; }
+  #section-analytics svg rect[stroke="#FFFFFF"],
+  html.dark #section-analytics svg rect[stroke="#FFFFFF"] { stroke: #FFFFFF !important; }
+
+  /* Show dedicated print header & footer */
+  #analytics-print-header {
+    display: block !important;
+  }
+  #analytics-print-footer {
+    display: flex !important;
+  }
+
+  /* KPI Grid: 4 columns x 2 rows on A4 */
+  #section-analytics > .grid.lg\:grid-cols-8 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  /* Allow multi-card grid wrappers to break between cards; keep individual cards intact */
+  #section-analytics > .grid {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  #section-analytics > .grid > *,
+  #analytics-daily-chart-card,
+  #analytics-category-doughnut-card,
+  #analytics-monthly-stacked-card {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Allow truncated labels & table cells to wrap cleanly without clipping */
+  #section-analytics .truncate {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+
+  #section-analytics .overflow-x-auto,
+  #section-analytics .overflow-hidden {
+    overflow: visible !important;
+  }
+
+  #analytics-daily-bar-chart,
+  #analytics-monthly-stacked-chart {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  #analytics-activity-heatmap table {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  #analytics-activity-heatmap td > button {
+    width: 18px !important;
+    height: 18px !important;
+    font-size: 8px !important;
+  }
+
+  #section-analytics svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  #section-analytics h1,
+  #section-analytics h2,
+  #section-analytics h3,
+  #section-analytics h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Tables: repeat headers across pages & prevent row splitting */
+  #section-analytics table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  #section-analytics th,
+  #section-analytics td {
+    border-color: #CBD5E1 !important;
+    word-break: break-word;
+  }
+
+  #section-analytics thead {
+    display: table-header-group;
+  }
+
+  #section-analytics tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #analytics-geo-map {
+    height: 260px !important;
+    min-height: 260px !important;
+  }
+}
+
+/* ==========================================================================
+   Clickable Admin Dashboard KPI Cards (Light & Dark Mode)
+   ========================================================================== */
+.gs-kpi-card {
+  cursor: pointer;
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+}
+
+.gs-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #2563EB !important;
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.10), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+}
+
+.gs-kpi-card:active {
+  transform: translateY(0) scale(0.99);
+}
+
+html.dark .gs-kpi-card:hover {
+  border-color: #60A5FA !important;
+  background-color: var(--md-sys-color-surface-container-high) !important;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-kpi-card {
+    transition: none;
+  }
+  .gs-kpi-card:hover,
+  .gs-kpi-card:active {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Responder Shell (Sidebar & Bottom Nav) — Dark Mode Parity
+   ========================================================================== */
+html.dark #geosafe-responder-sidebar {
+  background-color: var(--md-sys-color-surface-container-low) !important;
+  border-right-color: var(--md-sys-color-outline) !important;
+}
+
+html.dark #geosafe-responder-sidebar .gs-resp-sidebar-link.bg-slate-900,
+html.dark #geosafe-responder-bottom-nav .bg-slate-900 {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+html.dark #geosafe-responder-sidebar .gs-resp-sidebar-link.bg-slate-900 span,
+html.dark #geosafe-responder-bottom-nav .bg-slate-900 span {
+  color: #FFFFFF !important;
+}
+
+html.dark #geosafe-responder-sidebar .gs-resp-sidebar-footer-card {
+  background-color: var(--md-sys-color-surface-container) !important;
+  border-color: var(--md-sys-color-outline) !important;
 }

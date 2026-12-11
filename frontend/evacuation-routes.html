@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Evacuation Routes - GeoSafe Resident Portal | Barangay Bayanan</title>
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205a">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205a">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205a">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205a">
-  <link rel="manifest" href="/site.webmanifest?v=20261205a">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205b">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205b">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205b">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205b">
+  <link rel="manifest" href="/site.webmanifest?v=20261205b">
   <link rel="stylesheet" href="./assets/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,6 +25,7 @@
       }
     }
   </style>
+  <script src="./assets/js/theme.js?v=20261207a"></script>
 </head>
 <body class="bg-[#F1F5F9] text-[#172033] antialiased min-h-screen flex flex-col font-sans resident-layout">
 
@@ -119,7 +120,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
           </div>
           <div class="min-w-0">
-            <p id="nav-maneuver-distance" class="text-xs font-extrabold text-[#2563EB] leading-tight">—</p>
+            <p id="nav-maneuver-distance" class="text-xs font-extrabold text-[#2563EB] leading-tight">â€”</p>
             <p id="nav-maneuver-text" class="text-xs font-semibold text-white truncate">Follow highlighted road route</p>
           </div>
         </div>
@@ -134,7 +135,7 @@
       </div>
     </section>
 
-    <!-- Live Navigation Status, Telemetry & Turn-by-Turn Panel (Docked below map — never covers map controls) -->
+    <!-- Live Navigation Status, Telemetry & Turn-by-Turn Panel (Docked below map â€” never covers map controls) -->
     <section id="route-result-card" aria-label="Live Navigation Status and Route Details" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-3.5 shadow-subtle space-y-3 text-xs">
       <!-- Status Bar & GPS Telemetry -->
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -154,7 +155,7 @@
           </div>
           <div class="min-w-0">
             <h3 class="text-sm font-extrabold text-[#278653] leading-tight">You have arrived</h3>
-            <p id="nav-arrival-dest-name" class="text-xs font-bold text-[#202020] mt-0.5 truncate">—</p>
+            <p id="nav-arrival-dest-name" class="text-xs font-bold text-[#202020] mt-0.5 truncate">â€”</p>
             <p id="nav-arrival-text" class="text-[11px] font-medium text-[#278653] mt-0.5">Arrival at your selected evacuation center has been confirmed via live GPS.</p>
           </div>
         </div>
@@ -167,17 +168,17 @@
       <div id="evac-nav-metrics" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-white rounded-md border border-slate-200 p-3">
         <div>
           <span class="text-[10px] font-bold text-[#777777] uppercase block">Selected Evacuation Center</span>
-          <strong id="route-dest-name" class="text-xs sm:text-sm font-extrabold text-[#202020] block truncate">—</strong>
+          <strong id="route-dest-name" class="text-xs sm:text-sm font-extrabold text-[#202020] block truncate">â€”</strong>
           <span id="route-dest-address" class="text-[11px] text-[#6B7280] block truncate">Barangay Bayanan</span>
         </div>
         <div>
           <span class="text-[10px] font-bold text-[#777777] uppercase block">Remaining Distance</span>
-          <strong id="route-distance-val" class="text-sm font-extrabold text-[#202020]">—</strong>
+          <strong id="route-distance-val" class="text-sm font-extrabold text-[#202020]">â€”</strong>
         </div>
         <div>
           <span class="text-[10px] font-bold text-[#777777] uppercase block">Estimated Travel Time</span>
           <div class="flex items-baseline gap-1.5 flex-wrap">
-            <strong id="route-duration-val" class="text-sm font-extrabold text-[#278653]">—</strong>
+            <strong id="route-duration-val" class="text-sm font-extrabold text-[#278653]">â€”</strong>
             <span id="route-eta-val" class="text-[11px] font-semibold text-[#6B7280]"></span>
           </div>
         </div>
@@ -187,9 +188,9 @@
       <div id="evac-nav-next-step" class="hidden rounded-md bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-[#8A6800] block">Next Direction</span>
-          <p id="evac-nav-next-instruction" class="text-xs font-bold text-[#202020] truncate">—</p>
+          <p id="evac-nav-next-instruction" class="text-xs font-bold text-[#202020] truncate">â€”</p>
         </div>
-        <span id="evac-nav-next-dist" class="text-xs font-bold text-[#8A6800] shrink-0">—</span>
+        <span id="evac-nav-next-dist" class="text-xs font-bold text-[#8A6800] shrink-0">â€”</span>
       </div>
 
       <!-- Turn-by-Turn Navigation Instructions -->
@@ -248,7 +249,7 @@
   <script src="./assets/js/mock-data.js?v=20261117d"></script>
   <script src="./assets/js/store.js?v=20261117d"></script>
   <script src="./assets/js/toast.js?v=20261117d"></script>
-  <script src="./assets/js/components.js?v=20261117d"></script>
+  <script src="./assets/js/components.js?v=20261207b"></script>
   <script src="./assets/js/evacuation-routes.js?v=20261117d"></script>
 </body>
 </html>

@@ -5,11 +5,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Administrator Portal - GeoSafe</title>
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205a">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205a">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205a">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205a">
-  <link rel="manifest" href="/site.webmanifest?v=20261205a">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205b">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205b">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205b">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205b">
+  <link rel="manifest" href="/site.webmanifest?v=20261205b">
   <link rel="stylesheet" href="./assets/css/style.css">
   <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,11 +26,20 @@
 
     /* Synchronized smooth transitions for desktop sidebar and main layout wrapper */
     #admin-sidebar {
-      transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      transition:
+        width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        background-color 300ms ease-in-out,
+        color 300ms ease-in-out,
+        border-color 300ms ease-in-out,
+        box-shadow 300ms ease-in-out;
     }
 
     #admin-layout-wrapper {
-      transition: padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+      transition:
+        padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+        background-color 300ms ease-in-out,
+        color 300ms ease-in-out;
       min-width: 0 !important;
       max-width: 100% !important;
     }
@@ -279,6 +288,7 @@
       z-index: 30;
     }
   </style>
+  <script src="./assets/js/theme.js?v=20261208a"></script>
 </head>
 
 <body
@@ -415,20 +425,7 @@
           </span>
         </button>
 
-        <!-- 4b. Password Reset Requests -->
-        <button type="button" data-admin-nav="password-assistance" title="Password Reset Requests"
-          class="admin-sidebar-btn w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
-          <span class="flex items-center gap-3 min-w-0">
-            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z">
-              </path>
-            </svg>
-            <span class="sidebar-label-wrap truncate">Password Reset Requests</span>
-          </span>
-          <span id="pa-nav-badge"
-            class="hidden ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0</span>
-        </button>
+        <!-- 4. User Account Management -->
 
         <!-- 5. Alerts & Notifications -->
         <button type="button" data-admin-nav="alerts" title="Alerts &amp; Notifications"
@@ -545,6 +542,20 @@
 
           <span id="topbar-live-clock"
             class="text-xs font-mono font-semibold text-[#555555] hidden sm:block">--:--:--</span>
+          <button type="button" data-geosafe-theme-toggle
+            onclick="window.GeoSafeTheme && window.GeoSafeTheme.toggle()"
+            aria-label="Toggle Light or Dark Mode"
+            aria-pressed="false"
+            title="Toggle Light / Dark Mode"
+            class="gs-theme-toggle inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors flex-shrink-0">
+            <span data-theme-icon class="inline-flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+              </svg>
+            </span>
+            <span data-theme-label class="hidden sm:inline">Light</span>
+          </button>
           <div class="h-6 w-[1px] bg-[#EEEEEE] hidden sm:block"></div>
 
           <!-- Interactive Admin Profile Section & Dropdown -->
@@ -615,37 +626,49 @@
 
         <!-- 6 Summary Statistics Cards (Uniform Responsive CSS Grid) -->
         <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'all', type: 'incident' })"
+            aria-label="Total Reports — open Incident Reports"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Total Reports</span>
-            <span id="stat-total-reports" class="text-2xl font-bold text-[#202020] mt-2 block">0</span>
-          </div>
+            <span id="stat-total-reports" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'pending', type: 'all' })"
+            aria-label="Pending Review — open pending Incident Reports"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Pending Review</span>
-            <span id="stat-pending-review" class="text-2xl font-bold text-[#8A6800] mt-2 block">0</span>
-          </div>
+            <span id="stat-pending-review" class="text-2xl font-bold text-[#8A6800] tabular-nums mt-2 block">0</span>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'verified', type: 'incident' })"
+            aria-label="Verified Incidents — open verified Incident Reports"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Verified Incidents</span>
-            <span id="stat-verified-incidents" class="text-2xl font-bold text-emerald-700 mt-2 block">0</span>
-          </div>
+            <span id="stat-verified-incidents" class="text-2xl font-bold text-emerald-700 tabular-nums mt-2 block">0</span>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('reports', { status: 'all', type: 'rescue' })"
+            aria-label="Active Rescues — open Rescue Requests"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Active Rescues</span>
-            <span id="stat-active-rescues" class="text-2xl font-bold text-[#D93636] mt-2 block">0</span>
-          </div>
+            <span id="stat-active-rescues" class="text-2xl font-bold text-[#D93636] tabular-nums mt-2 block">0</span>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('responders', { availability: 'on_duty' })"
+            aria-label="Available Responders — open Responder Management filtered to On Duty"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Available
               Responders</span>
-            <span id="stat-available-responders" class="text-2xl font-bold text-[#202020] mt-2 block">0</span>
-          </div>
+            <span id="stat-available-responders" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
+          </button>
 
-          <div class="bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between">
+          <button type="button" onclick="window.GeoSafeAdmin.navigateFromDashboardKpi('users', { role: 'resident', status: 'all', locationStatus: 'all' })"
+            aria-label="Registered Residents — open User Management filtered to Residents"
+            class="gs-kpi-card bg-white rounded-lg p-4 border border-slate-200 shadow-subtle flex flex-col justify-between text-left w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
             <span class="text-[11px] font-bold text-[#777777] uppercase tracking-wider block">Registered
               Residents</span>
-            <span id="stat-registered-residents" class="text-2xl font-bold text-[#202020] mt-2 block">0</span>
-          </div>
+            <span id="stat-registered-residents" class="text-2xl font-bold text-[#202020] tabular-nums mt-2 block">0</span>
+          </button>
         </div>
 
         <!-- Balanced 2-Column Operational Grid: Map & Activity Feed -->
@@ -667,6 +690,7 @@
                   <option value="facilities">All Facilities</option>
                   <option value="hospital">Hospitals</option>
                   <option value="health_center">Health Centers</option>
+                  <option value="evacuation_center">Evacuation Centers</option>
                   <option value="incident">Incident Reports</option>
                   <option value="rescue">Rescue Requests</option>
                   <option value="responder">Live Responders</option>
@@ -681,13 +705,6 @@
                   <option value="rejected">Rejected</option>
                   <option value="resolved">Resolved</option>
                 </select>
-
-                <label
-                  class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-semibold text-[#202020] cursor-pointer select-none whitespace-nowrap">
-                  <input id="map-toggle-hospitals" type="checkbox" checked
-                    class="rounded border-slate-300 text-[#0A58CA] focus:ring-[#0A58CA]">
-                  <span>Hospitals</span>
-                </label>
 
                 <button type="button" onclick="window.GeoSafeAdmin.loadDashboardOverview()"
                   class="h-8 px-3 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-[#202020] transition-colors shadow-subtle whitespace-nowrap">
@@ -770,6 +787,39 @@
                   Review Details
                 </button>
               </div>
+            </div>
+
+            <!-- Map Legend -->
+            <div class="px-4 py-2 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[#475569] flex-shrink-0"
+              aria-label="Map marker legend">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-amber-700/30 flex-shrink-0" aria-hidden="true"></span>
+                <span>Incident</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626] border border-red-800/30 flex-shrink-0" aria-hidden="true"></span>
+                <span>Rescue</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] border border-emerald-800/30 flex-shrink-0" aria-hidden="true"></span>
+                <span>Evacuation Center</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#EF4444] ring-1 ring-red-700/40 flex-shrink-0" aria-hidden="true"></span>
+                <span>Hospital</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] ring-1 ring-blue-700/40 flex-shrink-0" aria-hidden="true"></span>
+                <span>Health Center</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0284C7] flex-shrink-0" aria-hidden="true"></span>
+                <span>Responder</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#4338CA] flex-shrink-0" aria-hidden="true"></span>
+                <span>EOC</span>
+              </span>
             </div>
           </div>
 
@@ -919,6 +969,13 @@
               <p class="text-xs text-[#777777]">Manage active personnel, duty status, and emergency operations.</p>
             </div>
             <div class="flex items-center gap-2">
+              <select id="responders-availability-filter" aria-label="Filter responders by duty availability"
+                onchange="window.GeoSafeAdmin.loadRespondersList()"
+                class="h-9 px-3 rounded-md border border-slate-200 bg-slate-50 text-xs font-semibold text-[#202020]">
+                <option value="all">All Duty Statuses</option>
+                <option value="on_duty">Available (On Duty)</option>
+                <option value="off_duty">Off Duty / On Break</option>
+              </select>
               <button type="button" onclick="window.GeoSafeAdmin.loadRespondersList()"
                 class="h-9 px-3.5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-[#202020]">
                 Refresh
@@ -1070,81 +1127,6 @@
       </section>
 
       <!-- ================================================================ -->
-      <!-- SECTION 4B: PASSWORD RESET REQUESTS                              -->
-      <!-- ================================================================ -->
-      <section id="section-password-assistance" class="space-y-6 hidden min-w-0 max-w-full" hidden>
-        <div id="password-assistance-card"
-          class="bg-white rounded-lg p-5 sm:p-6 border border-slate-200 shadow-subtle space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="text-base font-bold text-[#202020]">Password Reset Requests</h2>
-                <span id="pa-pending-badge"
-                  class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">0
-                  Pending</span>
-              </div>
-              <p class="text-xs text-[#777777]">Review password assistance requests, verify applicant identity, and
-                issue one-time temporary passwords.</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="pa-refresh-btn" type="button"
-                class="h-9 px-3.5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-[#202020] transition-colors shadow-subtle">
-                Refresh
-              </button>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200">
-            <div
-              class="inline-flex flex-wrap rounded-md bg-slate-50 p-1 border border-slate-200 text-xs font-bold gap-0.5">
-              <button type="button" data-pa-status="pending"
-                class="pa-status-tab-btn px-3 py-1.5 rounded-md bg-[#202020] text-[#FFF9E8]">Pending</button>
-              <button type="button" data-pa-status="approved"
-                class="pa-status-tab-btn px-3 py-1.5 rounded-md text-[#555555] hover:text-[#202020]">Approved</button>
-              <button type="button" data-pa-status="rejected"
-                class="pa-status-tab-btn px-3 py-1.5 rounded-md text-[#555555] hover:text-[#202020]">Rejected</button>
-            </div>
-            <div class="w-full sm:w-64 max-w-xs">
-              <input id="pa-admin-search-input" type="text" placeholder="Search ticket ref, name, email..."
-                class="w-full h-9 px-3 rounded-md border border-slate-200 bg-slate-50 text-xs text-[#202020] focus:outline-none focus:border-[#F5B900]">
-            </div>
-          </div>
-
-          <div
-            class="max-h-[calc(100vh-320px)] min-h-[320px] overflow-y-auto overflow-x-auto border border-slate-200 rounded-lg bg-white shadow-subtle custom-scrollbar">
-            <table class="min-w-full divide-y divide-[#EEEEEE] text-left border-collapse">
-              <thead class="bg-slate-50 sticky top-0 z-10 shadow-xs">
-                <tr>
-                  <th class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50">
-                    Ticket Reference</th>
-                  <th class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50">
-                    Applicant</th>
-                  <th class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50">
-                    Role</th>
-                  <th class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50">
-                    Description</th>
-                  <th class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50">
-                    Date Submitted</th>
-                  <th class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50">
-                    Status</th>
-                  <th
-                    class="px-4 py-3 text-[11px] font-bold text-[#777777] uppercase whitespace-nowrap bg-slate-50 text-right">
-                    Action</th>
-                </tr>
-              </thead>
-              <tbody id="pa-tickets-tbody" class="divide-y divide-[#EEEEEE] bg-white"></tbody>
-            </table>
-            <div id="pa-tickets-loading" class="hidden p-8 text-center text-xs text-[#777777] font-medium">
-              Loading password reset requests...
-            </div>
-            <div id="pa-tickets-empty" class="hidden p-8 text-center text-xs font-semibold text-[#777777]">
-              No password reset requests found in this queue.
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================================================================ -->
       <!-- SECTION 5: BROADCAST ALERTS                                      -->
       <!-- ================================================================ -->
       <section id="section-alerts" class="space-y-6 hidden min-w-0 max-w-full" hidden>
@@ -1243,10 +1225,10 @@
               </div>
               <div id="broadcast-custom-expiration-wrap" class="hidden">
                 <label for="broadcast-custom-hours-input"
-                  class="text-[10px] font-bold text-[#777777] uppercase block mb-1">Custom Duration (Hours, 1–168)
+                  class="text-[10px] font-bold text-[#777777] uppercase block mb-1">Custom Duration (Hours, 1â€“168)
                   *</label>
                 <input id="broadcast-custom-hours-input" type="number" min="1" max="168" step="1"
-                  placeholder="Enter hours (1–168)" oninput="window.GeoSafeAdmin.updateBroadcastExpirationPreview()"
+                  placeholder="Enter hours (1â€“168)" oninput="window.GeoSafeAdmin.updateBroadcastExpirationPreview()"
                   class="w-full h-9 px-3 rounded-md border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-900">
               </div>
             </div>
@@ -1339,8 +1321,27 @@
       <!-- ================================================================ -->
       <section id="section-analytics" class="space-y-4 hidden min-w-0 max-w-full" hidden>
 
+        <!-- Dedicated Print Header (Hidden on screen, visible in @media print) -->
+        <div id="analytics-print-header" class="hidden print:block border-b-2 border-slate-800 pb-3 mb-3">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo"
+                class="w-11 h-11 rounded-full object-cover border border-slate-300">
+              <div>
+                <h1 class="text-lg font-bold text-[#0f172a] leading-tight">GeoSafe – Reports &amp; Analytics</h1>
+                <p class="text-xs font-semibold text-slate-600">Barangay Bayanan Emergency Operations Center</p>
+              </div>
+            </div>
+            <div class="text-right text-[11px] text-slate-700 space-y-0.5 tabular-nums">
+              <div><span class="font-bold">Generated:</span> <span id="analytics-print-generated-at">—</span></div>
+              <div><span class="font-bold">Period:</span> <span id="analytics-print-period">—</span></div>
+            </div>
+          </div>
+          <div id="analytics-print-filters" class="mt-2.5 pt-2 border-t border-slate-200 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-700"></div>
+        </div>
+
         <!-- Global Analytics Toolbar & Filters -->
-        <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle overflow-hidden">
+        <div id="analytics-toolbar-card" class="gs-print-hide bg-white border border-slate-200 rounded-[8px] shadow-subtle overflow-hidden">
           <div
             class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
@@ -1522,7 +1523,7 @@
           <div class="bg-white border border-slate-200 rounded-[8px] p-3 text-left shadow-subtle">
             <span class="text-[10px] font-bold text-slate-500 uppercase block">Avg Response Time</span>
             <span id="analytics-avg-response-kpi"
-              class="text-lg font-bold text-[#0f172a] tabular-nums mt-1 block">—</span>
+              class="text-lg font-bold text-[#0f172a] tabular-nums mt-1 block">â€”</span>
           </div>
         </div>
 
@@ -1537,7 +1538,7 @@
               </div>
               <div class="flex items-center gap-2">
                 <span id="analytics-daily-range-label" class="text-xs font-medium text-slate-600 tabular-nums"></span>
-                <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+                <div class="gs-print-hide inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
                   <button type="button" data-trend-grain="daily"
                     onclick="window.GeoSafeAdmin.setIncidentTrendGrain('daily')"
                     class="px-2.5 py-1 bg-[#0f172a] text-white">Daily</button>
@@ -1567,7 +1568,7 @@
         <!-- Secondary Incident Breakdowns (2-Column Balanced Grid) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div id="analytics-category-doughnut-card"
-            class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0">
+            class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0 overflow-hidden">
             <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
               <h3 class="text-xs font-bold text-[#0f172a] uppercase tracking-wider">Reports by Disaster Category</h3>
               <span id="analytics-category-total-badge"
@@ -1578,7 +1579,7 @@
             <div id="analytics-category-doughnut" class="p-4 flex-1 flex items-center justify-center w-full"></div>
           </div>
 
-          <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0">
+          <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0 overflow-hidden">
             <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70">
               <h3 class="text-xs font-bold text-[#0f172a] uppercase tracking-wider">Incident Category Breakdown</h3>
             </div>
@@ -1589,7 +1590,7 @@
             </div>
           </div>
 
-          <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0">
+          <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0 overflow-hidden">
             <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
               <h3 class="text-xs font-bold text-[#0f172a] uppercase tracking-wider">Incident Status Distribution</h3>
               <span class="text-[10px] font-semibold text-slate-500">Active vs Resolved</span>
@@ -1601,7 +1602,7 @@
             </div>
           </div>
 
-          <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0">
+          <div class="bg-white border border-slate-200 rounded-[8px] shadow-subtle flex flex-col min-w-0 overflow-hidden">
             <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50/70">
               <h3 class="text-xs font-bold text-[#0f172a] uppercase tracking-wider">Top Incident Locations</h3>
             </div>
@@ -1659,7 +1660,7 @@
                 protected).</p>
             </div>
             <span id="analytics-rescue-people-badge"
-              class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded">People Rescued: —</span>
+              class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded">People Rescued: â€”</span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
@@ -1685,7 +1686,7 @@
             <div class="border border-slate-200 rounded-md p-3">
               <div class="flex items-center justify-between mb-2">
                 <h4 class="text-xs font-bold text-[#0f172a] uppercase">Rescue Requests Trend</h4>
-                <div class="inline-flex rounded border border-slate-300 overflow-hidden text-[10px] font-semibold">
+                <div class="gs-print-hide inline-flex rounded border border-slate-300 overflow-hidden text-[10px] font-semibold">
                   <button type="button" data-rescue-grain="daily"
                     onclick="window.GeoSafeAdmin.setRescueTrendGrain('daily')"
                     class="px-2 py-0.5 bg-[#0f172a] text-white">Daily</button>
@@ -1756,7 +1757,7 @@
               <p class="text-[11px] text-slate-500">Genuine stored incident and rescue coordinates within official
                 Barangay Bayanan boundaries.</p>
             </div>
-            <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+            <div class="gs-print-hide inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
               <button type="button" data-geo-layer="all" onclick="window.GeoSafeAdmin.setAnalyticsGeoLayer('all')"
                 class="px-2.5 py-1 bg-[#0f172a] text-white">All Pins</button>
               <button type="button" data-geo-layer="incident"
@@ -1766,9 +1767,9 @@
                 class="px-2.5 py-1 bg-white text-slate-700">Rescues</button>
             </div>
           </div>
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-7">
-              <div id="analytics-geo-map" class="w-full h-[300px] rounded-md border border-slate-200 bg-slate-100 z-0">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div class="lg:col-span-7 flex flex-col">
+              <div id="analytics-geo-map" class="w-full h-[300px] lg:h-full lg:min-h-[380px] flex-1 rounded-md border border-slate-200 bg-slate-100 z-0">
               </div>
             </div>
             <div class="lg:col-span-5 overflow-x-auto border border-slate-200 rounded-md">
@@ -1804,7 +1805,7 @@
                 <p class="text-[11px] text-slate-500">Click any cell to view operations submitted during that day &amp;
                   hour.</p>
               </div>
-              <div class="inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
+              <div class="gs-print-hide inline-flex rounded-md border border-slate-300 overflow-hidden text-[11px] font-semibold">
                 <button type="button" data-heatmap-mode="incident"
                   onclick="window.GeoSafeAdmin.setAnalyticsHeatmapMode('incident')"
                   class="px-2.5 py-1 bg-[#0f172a] text-white">Incidents</button>
@@ -1815,6 +1816,12 @@
             </div>
             <div id="analytics-activity-heatmap" class="overflow-x-auto"></div>
           </div>
+        </div>
+
+        <!-- Dedicated Print Footer (Hidden on screen, visible in @media print) -->
+        <div id="analytics-print-footer" class="hidden print:flex items-center justify-between pt-3 mt-4 border-t border-slate-300 text-[10px] text-slate-600 tabular-nums">
+          <span>GeoSafe Emergency Operations Center — Official Analytics Report</span>
+          <span id="analytics-print-footer-id">Report ID: GS-ANALYTICS</span>
         </div>
 
       </section>
@@ -1862,19 +1869,19 @@
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Storage Bucket</span>
-                  <span id="diag-storage-bucket" class="font-mono font-semibold text-[#202020]">—</span>
+                  <span id="diag-storage-bucket" class="font-mono font-semibold text-[#202020]">â€”</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Registered Accounts</span>
-                  <span id="diag-accounts-summary" class="font-bold text-[#202020] tabular-nums">—</span>
+                  <span id="diag-accounts-summary" class="font-bold text-[#202020] tabular-nums">â€”</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Open Password Tickets</span>
-                  <span id="diag-open-tickets" class="font-bold text-[#202020] tabular-nums">—</span>
+                  <span id="diag-open-tickets" class="font-bold text-[#202020] tabular-nums">â€”</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Audit Events (24H) / Last Recorded</span>
-                  <span id="diag-audit-summary" class="font-semibold text-[#202020] text-right">—</span>
+                  <span id="diag-audit-summary" class="font-semibold text-[#202020] text-right">â€”</span>
                 </div>
               </div>
 
@@ -1897,19 +1904,19 @@
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Database Latency</span>
-                  <span id="health-db-latency" class="font-mono font-semibold text-[#202020]">—</span>
+                  <span id="health-db-latency" class="font-mono font-semibold text-[#202020]">â€”</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Server Uptime</span>
-                  <span id="health-server-uptime" class="font-bold text-[#202020]">—</span>
+                  <span id="health-server-uptime" class="font-bold text-[#202020]">â€”</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Environment</span>
-                  <span id="health-environment" class="font-bold text-[#202020]">—</span>
+                  <span id="health-environment" class="font-bold text-[#202020]">â€”</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 py-2.5">
                   <span class="text-[#64748B] font-medium">Node Version</span>
-                  <span id="health-node-version" class="font-mono font-semibold text-[#202020]">—</span>
+                  <span id="health-node-version" class="font-mono font-semibold text-[#202020]">â€”</span>
                 </div>
               </div>
             </div>
@@ -2383,7 +2390,7 @@
               <div>
                 <h2 class="text-sm sm:text-base font-bold text-slate-900">Rescue Conversation Oversight</h2>
                 <p class="text-[11px] sm:text-xs text-slate-500">Read-only administrative oversight of private
-                  Resident–Responder rescue
+                  Residentâ€“Responder rescue
                   communications. Access is recorded in audit logs.</p>
               </div>
             </div>
@@ -2419,7 +2426,7 @@
                 class="flex-1 flex flex-col items-center justify-center p-8 text-center">
                 <p class="text-xs font-bold text-[#202020]">Select a conversation to inspect</p>
                 <p class="text-[11px] text-[#777777] mt-0.5 max-w-xs">
-                  Choose a rescue conversation from the list to view its Resident–Responder communication transcript.
+                  Choose a rescue conversation from the list to view its Residentâ€“Responder communication transcript.
                 </p>
               </div>
 
@@ -2429,11 +2436,11 @@
                   <div>
                     <div class="flex items-center gap-2 flex-wrap">
                       <span id="admin-conv-hdr-ref"
-                        class="font-mono text-xs font-bold text-[#8A6800] bg-slate-50 px-2 py-0.5 rounded border border-[#FFE872]">—</span>
-                      <span id="admin-conv-hdr-type" class="text-xs font-bold text-[#202020]">—</span>
+                        class="font-mono text-xs font-bold text-[#8A6800] bg-slate-50 px-2 py-0.5 rounded border border-[#FFE872]">â€”</span>
+                      <span id="admin-conv-hdr-type" class="text-xs font-bold text-[#202020]">â€”</span>
                       <span id="admin-conv-hdr-status"></span>
                     </div>
-                    <p id="admin-conv-hdr-participants" class="text-[11px] text-[#555555] mt-1">—</p>
+                    <p id="admin-conv-hdr-participants" class="text-[11px] text-[#555555] mt-1">â€”</p>
                   </div>
                 </div>
 
@@ -2441,7 +2448,7 @@
                   style="max-height: 360px; min-height: 260px;"></div>
 
                 <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-600 font-medium">
-                  Read-only oversight view — Administrators cannot send messages as a Resident or Responder.
+                  Read-only oversight view â€” Administrators cannot send messages as a Resident or Responder.
                 </div>
               </div>
             </div>
@@ -2635,7 +2642,7 @@
                   placeholder="Enter verification notes or rejection reason..."
                   class="w-full p-2 rounded-md border border-slate-200 bg-white text-xs text-[#202020] focus:outline-none focus:border-[#F5B900] disabled:bg-[#F7F7F7] disabled:text-[#555555] disabled:cursor-not-allowed"></textarea>
                 <p id="review-notes-lock-note" class="hidden mt-1 text-[11px] font-medium text-[#777777]">Operation
-                  completed – review notes locked.</p>
+                  completed â€“ review notes locked.</p>
               </div>
 
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -2965,15 +2972,15 @@
           class="rounded-md border border-slate-200 bg-white p-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
           <div>
             <span class="text-[10px] font-bold text-[#777777] uppercase block">House No. &amp; Street / Purok</span>
-            <span id="user-loc-street" class="font-semibold text-[#202020]">—</span>
+            <span id="user-loc-street" class="font-semibold text-[#202020]">â€”</span>
           </div>
           <div>
             <span class="text-[10px] font-bold text-[#777777] uppercase block">Barangay</span>
-            <span id="user-loc-barangay" class="font-semibold text-[#202020]">—</span>
+            <span id="user-loc-barangay" class="font-semibold text-[#202020]">â€”</span>
           </div>
           <div>
             <span class="text-[10px] font-bold text-[#777777] uppercase block">City</span>
-            <span id="user-loc-city" class="font-semibold text-[#202020]">—</span>
+            <span id="user-loc-city" class="font-semibold text-[#202020]">â€”</span>
           </div>
         </div>
 
@@ -3489,9 +3496,9 @@
           </div>
           <div class="min-w-0 flex-1">
             <span id="admin-modal-name" class="font-bold text-[#202020] block truncate">Administrator</span>
-            <span id="admin-modal-email" class="text-[11px] text-[#777777] block truncate">—</span>
+            <span id="admin-modal-email" class="text-[11px] text-[#777777] block truncate">â€”</span>
             <span id="admin-modal-user-id"
-              class="inline-block mt-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-50 text-[#8A6800] border border-[#FFE872]">—</span>
+              class="inline-block mt-1 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-50 text-[#8A6800] border border-[#FFE872]">â€”</span>
           </div>
         </div>
 
@@ -3748,87 +3755,6 @@
     </div>
   </div>
 
-  <!-- Password Assistance Ticket Review Modal -->
-  <div id="password-assistance-modal"
-    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B203B]/65 backdrop-blur-sm">
-    <div
-      class="w-full max-w-2xl max-h-[92vh] bg-white rounded-lg border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
-      <div class="bg-[#0B203B] px-5 py-3.5 flex items-center justify-between text-white">
-        <div>
-          <h3 class="text-sm font-bold leading-tight">Password Assistance Ticket</h3>
-          <p id="pa-modal-subtitle" class="text-[11px] text-[#9EB8D6] leading-tight">Review identity and issue one-time
-            temporary password</p>
-        </div>
-        <button type="button" id="pa-modal-close-btn" aria-label="Close modal"
-          class="p-1.5 rounded-md text-[#9EB8D6] hover:text-white hover:bg-white/10">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-          </svg>
-        </button>
-      </div>
-
-      <div class="p-5 overflow-y-auto space-y-4 custom-scrollbar text-xs">
-        <div id="pa-modal-error" class="hidden p-3 rounded-md bg-red-50 border border-red-200 font-medium text-red-700">
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-          <div><span class="text-[#777777] font-semibold">Ticket Ref:</span> <strong id="pa-detail-ref"
-              class="font-mono text-[#202020]">—</strong></div>
-          <div><span class="text-[#777777] font-semibold">Submitted:</span> <strong id="pa-detail-submitted"
-              class="text-[#202020]">—</strong></div>
-          <div><span class="text-[#777777] font-semibold">Applicant Name:</span> <strong id="pa-detail-name"
-              class="text-[#202020]">—</strong></div>
-          <div><span class="text-[#777777] font-semibold">Email:</span> <strong id="pa-detail-email"
-              class="text-[#202020]">—</strong></div>
-          <div><span class="text-[#777777] font-semibold">Mobile Number:</span> <strong id="pa-detail-phone"
-              class="text-[#202020]">—</strong></div>
-          <div><span class="text-[#777777] font-semibold">Claimed Role:</span> <strong id="pa-detail-role"
-              class="text-[#202020] uppercase">—</strong></div>
-          <div><span class="text-[#777777] font-semibold">Ticket Status:</span> <strong id="pa-detail-status"
-              class="text-[#202020] uppercase">—</strong></div>
-          <div class="sm:col-span-2"><span class="text-[#777777] font-semibold">Description:</span>
-            <p id="pa-detail-description"
-              class="mt-1 text-[#202020] whitespace-pre-wrap bg-white p-2.5 rounded border border-slate-200">—</p>
-          </div>
-        </div>
-
-        <div id="pa-matched-account-box" class="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1">
-          <div class="font-bold text-[#202020]">Matched GeoSafe Account</div>
-          <div id="pa-matched-account-info" class="text-[#475569]">—</div>
-        </div>
-
-        <!-- One-time Temporary Password Display (shown once after approval) -->
-        <div id="pa-temp-password-box" class="hidden p-4 rounded-lg border border-emerald-300 bg-emerald-50 space-y-2">
-          <div class="font-bold text-emerald-900">Temporary Password Issued (Shown Once)</div>
-          <p class="text-[11px] text-emerald-800">
-            Communicate this temporary password through a verified offline or in-person channel. It is not stored in
-            plaintext and will not be shown again. The user will be forced to change it on next login.
-          </p>
-          <div class="flex items-center gap-2">
-            <code id="pa-temp-password-value"
-              class="px-3 py-2 rounded bg-white border border-emerald-300 font-mono text-sm font-bold text-[#0B203B] select-all"></code>
-            <button type="button" id="pa-copy-temp-btn"
-              class="h-9 px-3 rounded bg-[#0B203B] hover:bg-[#164579] text-white font-bold text-xs">
-              Copy
-            </button>
-          </div>
-        </div>
-
-        <div id="pa-existing-decision-box" class="hidden p-3.5 rounded-lg border space-y-1">
-          <div id="pa-existing-decision-title" class="font-bold"></div>
-          <div id="pa-existing-decision-meta" class="text-[#555555]"></div>
-          <div id="pa-existing-decision-reason" class="text-[#334155]"></div>
-        </div>
-
-        <div id="pa-action-controls-box" class="hidden space-y-3 pt-2 border-t border-slate-200">
-          <p class="text-[11px] text-[#475569]">
-            Self-service Email OTP password reset is now active. Historical ticket approval actions have been retired.
-          </p>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script src="./assets/vendor/leaflet/leaflet.js"></script>
   <script src="./assets/js/mapping-service.js?v=20261126b"></script>
   <script src="./assets/js/mock-data.js"></script>
@@ -3837,24 +3763,27 @@
   <script src="./assets/js/advisory-categories.js"></script>
   <!-- ANALYTICS DRILL-DOWN MODAL -->
   <div id="analytics-drilldown-modal"
-    class="hidden fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+    class="hidden fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overscroll-contain"
+    role="dialog" aria-modal="true" aria-labelledby="analytics-drilldown-title"
     onclick="if (event.target === this) window.GeoSafeAdmin.closeAnalyticsDrilldown()">
     <div
-      class="bg-white rounded-lg border border-slate-200 shadow-lg max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
-        <div>
-          <h3 id="analytics-drilldown-title" class="text-sm font-bold text-[#0f172a]">Filtered Operations</h3>
+      class="analytics-detail-modal bg-white rounded-lg border border-slate-200 shadow-lg">
+      <div class="analytics-detail-modal__header px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="analytics-drilldown-title" class="text-sm font-bold text-[#0f172a] truncate">Filtered Operations</h3>
           <p id="analytics-drilldown-subtitle" class="text-[11px] text-slate-500">Authorized records matching your
             selected analytics filter.</p>
         </div>
-        <button type="button" onclick="window.GeoSafeAdmin.closeAnalyticsDrilldown()"
-          class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-[#0f172a]">
+        <button type="button" id="analytics-drilldown-close-btn" onclick="window.GeoSafeAdmin.closeAnalyticsDrilldown()"
+          aria-label="Close modal"
+          class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-[#0f172a] flex-shrink-0 transition-colors">
           Close
         </button>
       </div>
-      <div class="flex-1 overflow-auto p-4">
+      <div id="analytics-drilldown-body" tabindex="0" aria-label="Filtered operations table"
+        class="analytics-detail-modal__body p-4 custom-scrollbar focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]">
         <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-          <thead class="bg-slate-50">
+          <thead class="bg-slate-50 sticky top-0 z-10">
             <tr>
               <th class="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase">Reference</th>
               <th class="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase">Type</th>
@@ -3868,13 +3797,13 @@
           <tbody id="analytics-drilldown-tbody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
-        <span id="analytics-drilldown-page-info" class="text-slate-600 font-medium">Page 1 of 1</span>
+      <div class="analytics-detail-modal__footer px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-xs">
+        <span id="analytics-drilldown-page-info" class="text-slate-600 font-medium tabular-nums">Page 1 of 1</span>
         <div class="flex items-center gap-2">
           <button type="button" id="analytics-drilldown-prev" onclick="window.GeoSafeAdmin.changeDrilldownPage(-1)"
-            class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-50">Prev</button>
+            class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-50 transition-colors">Prev</button>
           <button type="button" id="analytics-drilldown-next" onclick="window.GeoSafeAdmin.changeDrilldownPage(1)"
-            class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-50">Next</button>
+            class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-50 transition-colors">Next</button>
         </div>
       </div>
     </div>
@@ -3903,8 +3832,9 @@
     </form>
   </div>
 
-  <script src="./assets/js/admin.js?v=20261126g"></script>
-  <script src="./assets/js/admin-analytics.js?v=20261124b"></script>
+  <script src="./assets/js/animated-counter.js?v=20261207a"></script>
+  <script src="./assets/js/admin.js?v=20261208b"></script>
+  <script src="./assets/js/admin-analytics.js?v=20261207b"></script>
   <script src="./assets/js/admin-maintenance.js?v=20261125g"></script>
 </body>
 

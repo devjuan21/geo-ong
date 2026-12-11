@@ -107,23 +107,48 @@
 
   function renderOperationalSummary(data) {
     const sum = data.summary || {};
-    const set = (id, v) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = v;
-    };
-    set('analytics-total-reports', fmtNum(sum.totalIncidents ?? sum.totalReports));
-    set('analytics-total-rescues', fmtNum(sum.totalRescues));
-    set('analytics-total-events', fmtNum(sum.totalOperations ?? sum.totalEvents));
-    set('analytics-active-assignments', fmtNum(sum.activeDispatches ?? sum.activeAssignments));
-    set('analytics-completed-operations', fmtNum(sum.completedOperations));
-    set('analytics-pending-reports', fmtNum(sum.pendingReports));
-    set('analytics-unclaimed-requests', fmtNum(sum.unclaimedRequests));
+    const avgSample = Number(sum.avgResponseSampleSize || 0);
+    const avgRaw = sum.avgResponseTimeMinutes;
+    const avgNum = avgRaw !== null && avgRaw !== undefined && avgSample > 0 && Number.isFinite(Number(avgRaw))
+      ? Number(avgRaw)
+      : null;
 
-    const avgEl = document.getElementById('analytics-avg-response-kpi');
-    if (avgEl) {
-      avgEl.textContent = sum.avgResponseSampleSize
-        ? `${fmtMin(sum.avgResponseTimeMinutes, sum.avgResponseSampleSize)} (n=${sum.avgResponseSampleSize})`
-        : '—';
+    const avgFormatter = (val) => `${fmtMin(val, avgSample)} (n=${avgSample})`;
+
+    if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+      window.GeoSafeCounter.animateGroup([
+        { el: document.getElementById('analytics-total-reports'), value: Number(sum.totalIncidents ?? sum.totalReports ?? 0) },
+        { el: document.getElementById('analytics-total-rescues'), value: Number(sum.totalRescues ?? 0) },
+        { el: document.getElementById('analytics-total-events'), value: Number(sum.totalOperations ?? sum.totalEvents ?? 0) },
+        { el: document.getElementById('analytics-active-assignments'), value: Number(sum.activeDispatches ?? sum.activeAssignments ?? 0) },
+        { el: document.getElementById('analytics-completed-operations'), value: Number(sum.completedOperations ?? 0) },
+        { el: document.getElementById('analytics-pending-reports'), value: Number(sum.pendingReports ?? 0) },
+        { el: document.getElementById('analytics-unclaimed-requests'), value: Number(sum.unclaimedRequests ?? 0) },
+        {
+          el: document.getElementById('analytics-avg-response-kpi'),
+          value: avgNum,
+          decimals: 1,
+          emptyText: '—',
+          formatter: avgFormatter,
+        },
+      ]);
+    } else {
+      const set = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+      set('analytics-total-reports', fmtNum(sum.totalIncidents ?? sum.totalReports));
+      set('analytics-total-rescues', fmtNum(sum.totalRescues));
+      set('analytics-total-events', fmtNum(sum.totalOperations ?? sum.totalEvents));
+      set('analytics-active-assignments', fmtNum(sum.activeDispatches ?? sum.activeAssignments));
+      set('analytics-completed-operations', fmtNum(sum.completedOperations));
+      set('analytics-pending-reports', fmtNum(sum.pendingReports));
+      set('analytics-unclaimed-requests', fmtNum(sum.unclaimedRequests));
+
+      const avgEl = document.getElementById('analytics-avg-response-kpi');
+      if (avgEl) {
+        avgEl.textContent = avgNum !== null ? avgFormatter(avgNum) : '—';
+      }
     }
 
     const prevBadge = document.getElementById('analytics-prev-period-badge');
@@ -263,10 +288,19 @@
       const el = document.getElementById(id);
       if (el) el.textContent = fmtNum(v);
     };
-    set('rescue-stat-completed', cvc.completed);
-    set('rescue-stat-cancelled', cvc.cancelled);
-    set('rescue-stat-unclaimed', cvc.pendingUnclaimed);
-    set('rescue-stat-active', cvc.acceptedOnScene);
+    if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+      window.GeoSafeCounter.animateGroup([
+        { el: document.getElementById('rescue-stat-completed'), value: Number(cvc.completed ?? 0) },
+        { el: document.getElementById('rescue-stat-cancelled'), value: Number(cvc.cancelled ?? 0) },
+        { el: document.getElementById('rescue-stat-unclaimed'), value: Number(cvc.pendingUnclaimed ?? 0) },
+        { el: document.getElementById('rescue-stat-active'), value: Number(cvc.acceptedOnScene ?? 0) },
+      ]);
+    } else {
+      set('rescue-stat-completed', cvc.completed);
+      set('rescue-stat-cancelled', cvc.cancelled);
+      set('rescue-stat-unclaimed', cvc.pendingUnclaimed);
+      set('rescue-stat-active', cvc.acceptedOnScene);
+    }
 
     const peopleBadge = document.getElementById('analytics-rescue-people-badge');
     if (peopleBadge) {
@@ -677,6 +711,9 @@
       if (prevBtn) prevBtn.disabled = res.page <= 1;
       if (nextBtn) nextBtn.disabled = res.page >= res.totalPages;
 
+      const bodyEl = document.getElementById('analytics-drilldown-body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+
       tbody.innerHTML = res.records && res.records.length
         ? res.records
             .map(
@@ -769,6 +806,83 @@
         });
         if (state.data) renderActivityHeatmap(state.data);
       };
+      const drilldownLock = {
+        locked: false,
+        scrollY: 0,
+        prevHtmlOverflow: '',
+        prevBodyOverflow: '',
+        prevBodyPosition: '',
+        prevBodyTop: '',
+        prevBodyWidth: '',
+        prevBodyPaddingRight: '',
+        lastFocusedEl: null,
+      };
+
+      const lockDrilldownScroll = () => {
+        if (drilldownLock.locked) return;
+        const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+        const scrollbarW = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+        drilldownLock.locked = true;
+        drilldownLock.scrollY = scrollY;
+        drilldownLock.prevHtmlOverflow = document.documentElement.style.overflow;
+        drilldownLock.prevBodyOverflow = document.body.style.overflow;
+        drilldownLock.prevBodyPosition = document.body.style.position;
+        drilldownLock.prevBodyTop = document.body.style.top;
+        drilldownLock.prevBodyWidth = document.body.style.width;
+        drilldownLock.prevBodyPaddingRight = document.body.style.paddingRight;
+
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${scrollY}px`;
+        document.body.style.width = '100%';
+        if (scrollbarW > 0) {
+          document.body.style.paddingRight = `${scrollbarW}px`;
+        }
+      };
+
+      const unlockDrilldownScroll = () => {
+        if (!drilldownLock.locked) return;
+        const restoreY = drilldownLock.scrollY;
+        document.documentElement.style.overflow = drilldownLock.prevHtmlOverflow;
+        document.body.style.overflow = drilldownLock.prevBodyOverflow;
+        document.body.style.position = drilldownLock.prevBodyPosition;
+        document.body.style.top = drilldownLock.prevBodyTop;
+        document.body.style.width = drilldownLock.prevBodyWidth;
+        document.body.style.paddingRight = drilldownLock.prevBodyPaddingRight;
+        drilldownLock.locked = false;
+        window.scrollTo(0, restoreY);
+      };
+
+      const handleDrilldownKeydown = (e) => {
+        const modal = document.getElementById('analytics-drilldown-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          window.GeoSafeAdmin.closeAnalyticsDrilldown();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = Array.from(
+            modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+          ).filter((el) => el.offsetParent !== null);
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+
+      document.addEventListener('keydown', handleDrilldownKeydown);
+      window.addEventListener('pagehide', unlockDrilldownScroll);
+      window.addEventListener('beforeunload', unlockDrilldownScroll);
+
       window.GeoSafeAdmin.openAnalyticsDrilldown = function (opts = {}) {
         state.drilldown.title = opts.title || 'Filtered Operations';
         const { title, ...rest } = opts;
@@ -777,11 +891,22 @@
         const modal = document.getElementById('analytics-drilldown-modal');
         const titleEl = document.getElementById('analytics-drilldown-title');
         if (titleEl) titleEl.textContent = state.drilldown.title;
-        if (modal) modal.classList.remove('hidden');
+        drilldownLock.lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        if (modal) {
+          modal.classList.remove('hidden');
+          lockDrilldownScroll();
+          const closeBtn = document.getElementById('analytics-drilldown-close-btn');
+          if (closeBtn) closeBtn.focus();
+        }
         loadDrilldownPage();
       };
       window.GeoSafeAdmin.closeAnalyticsDrilldown = function () {
         document.getElementById('analytics-drilldown-modal')?.classList.add('hidden');
+        unlockDrilldownScroll();
+        if (drilldownLock.lastFocusedEl && typeof drilldownLock.lastFocusedEl.focus === 'function') {
+          drilldownLock.lastFocusedEl.focus();
+          drilldownLock.lastFocusedEl = null;
+        }
       };
       window.GeoSafeAdmin.changeDrilldownPage = function (delta) {
         const next = state.drilldown.page + delta;

@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Home - GeoSafe Resident Portal | Barangay Bayanan</title>
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205a">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205a">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205a">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205a">
-  <link rel="manifest" href="/site.webmanifest?v=20261205a">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205b">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205b">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205b">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205b">
+  <link rel="manifest" href="/site.webmanifest?v=20261205b">
   <link rel="stylesheet" href="./assets/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,6 +34,7 @@
       }
     }
   </style>
+  <script src="./assets/js/theme.js?v=20261207a"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col font-sans resident-layout">
 
@@ -41,7 +42,10 @@
   <div id="geosafe-nav-container"></div>
 
   <!-- Main Information-Focused Dashboard Area (Less Text, More Visual Information) -->
-  <main class="flex-1 p-3 sm:p-4 max-w-7xl mx-auto w-full pb-24 md:pb-8">
+  <main class="flex-1 p-3 sm:p-4 max-w-7xl mx-auto w-full pb-24 md:pb-8 space-y-3 sm:space-y-3.5">
+
+    <!-- My Ongoing Reports & Rescue Requests (shared reusable component; hidden when empty) -->
+    <section id="home-ongoing-requests-section" class="hidden"></section>
 
     <!-- Shared 12-Column Responsive Grid (Left 9 cols / 75%: Report/Rescue, Community Map, Recent Reports | Right 3 cols / 25%: Hazard Alerts, Nearest Evacuation Center, My Submitted Reports) -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-3.5 items-start">
@@ -49,24 +53,57 @@
       <!-- Left Column (75% on Desktop: 9/12 cols) -->
       <div class="md:col-span-8 lg:col-span-9 space-y-3 sm:space-y-3.5 min-w-0">
 
-        <!-- 1. Prominent Emergency Action: Report / Rescue -->
-        <a href="report-rescue.html" class="group flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-[10px] bg-gradient-to-r from-[#DC2626] to-[#B91C1C] text-white border border-red-700/80 shadow-md hover:shadow-lg hover:from-[#B91C1C] hover:to-[#991B1B] transition-all active:scale-[0.99]" title="Open Report / Rescue">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-[8px] bg-white/15 border border-white/25 text-white flex items-center justify-center flex-shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h2 class="text-sm sm:text-base font-bold text-white tracking-tight">Report / Rescue</h2>
-                <span class="text-[9px] font-bold px-2 py-0.5 rounded-[4px] bg-white/20 text-white border border-white/30 uppercase tracking-wider">Emergency</span>
+        <!-- 1. Prominent Emergency Actions: Request Rescue & Report Incident -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <a href="report-rescue.html?action=rescue"
+            class="group flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-[10px] bg-gradient-to-r from-[#DC2626] to-[#B91C1C] text-white border border-red-700/80 shadow-md hover:shadow-lg hover:from-[#B91C1C] hover:to-[#991B1B] transition-all active:scale-[0.99]"
+            title="Request immediate emergency rescue">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-[8px] bg-white/15 border border-white/25 text-white flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" stroke-width="2"></circle>
+                  <circle cx="12" cy="12" r="4" stroke-width="2"></circle>
+                  <line x1="4.93" y1="4.93" x2="9.17" y2="9.17" stroke-width="2"></line>
+                  <line x1="14.83" y1="14.83" x2="19.07" y2="19.07" stroke-width="2"></line>
+                  <line x1="14.83" y1="9.17" x2="19.07" y2="4.93" stroke-width="2"></line>
+                  <line x1="4.93" y1="19.07" x2="9.17" y2="14.83" stroke-width="2"></line>
+                </svg>
               </div>
-              <p class="text-[11px] sm:text-xs text-red-100 truncate mt-0.5">Submit an incident report or request immediate rescue</p>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-sm sm:text-base font-bold text-white tracking-tight">Request Rescue</h2>
+                  <span class="text-[9px] font-bold px-2 py-0.5 rounded-[4px] bg-white/20 text-white border border-white/30 uppercase tracking-wider">Urgent</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-red-100 truncate mt-0.5">Immediate trapped-person or life-safety rescue</p>
+              </div>
             </div>
-          </div>
-          <div class="w-8 h-8 rounded-[6px] bg-white/15 group-hover:bg-white text-white group-hover:text-[#DC2626] flex items-center justify-center border border-white/25 transition-colors flex-shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-          </div>
-        </a>
+            <div class="w-8 h-8 rounded-[6px] bg-white/15 group-hover:bg-white text-white group-hover:text-[#DC2626] flex items-center justify-center border border-white/25 transition-colors flex-shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </div>
+          </a>
+
+          <a href="report-rescue.html?action=report"
+            class="group flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-[10px] bg-white border border-slate-200/90 hover:border-[#F5B900] shadow-sm hover:shadow-md transition-all active:scale-[0.99]"
+            title="Report an incident with photo and GPS">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-[8px] bg-amber-50 border border-amber-200 text-[#B45309] flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-sm sm:text-base font-bold text-[#172033] tracking-tight">Report Incident</h2>
+                  <span class="text-[9px] font-bold px-2 py-0.5 rounded-[4px] bg-amber-50 text-amber-800 border border-amber-200 uppercase tracking-wider">Photo + GPS</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-[#64748B] truncate mt-0.5">Submit fire, flood, or hazard details</p>
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-[6px] bg-slate-100 group-hover:bg-[#F5B900] text-[#172033] group-hover:text-[#0F172A] flex items-center justify-center border border-slate-200 transition-colors flex-shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </div>
+          </a>
+        </div>
 
         <!-- 2. Prominent Community Map Card -->
         <div class="bg-white rounded-[10px] border border-slate-200/90 shadow-sm p-3.5 sm:p-4 space-y-3">
@@ -289,8 +326,9 @@
   <script src="./assets/js/mock-data.js"></script>
   <script src="./assets/js/store.js"></script>
   <script src="./assets/js/toast.js"></script>
-  <script src="./assets/js/components.js"></script>
+  <script src="./assets/js/components.js?v=20261207b"></script>
   <script src="./assets/js/advisory-categories.js"></script>
-  <script src="./assets/js/home.js"></script>
+  <script src="./assets/js/ongoing-requests.js?v=20261207a"></script>
+  <script src="./assets/js/home.js?v=20261207b"></script>
 </body>
 </html>

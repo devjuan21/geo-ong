@@ -35,6 +35,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Listen for real-time Socket.IO events to automatically refresh homepage data
   window.addEventListener('geosafe:realtime-update', () => {
+    loadHomeOngoingRequests();
     loadCommunityReports();
     loadHazardAlerts();
     loadEvacuationSummary();
@@ -82,8 +83,15 @@ function initIncidentMap() {
 /**
  * Fetch and render all live homepage data
  */
+async function loadHomeOngoingRequests() {
+  if (window.GeoSafeOngoingRequests && typeof window.GeoSafeOngoingRequests.loadAndRender === 'function') {
+    await window.GeoSafeOngoingRequests.loadAndRender('home-ongoing-requests-section', { force: true });
+  }
+}
+
 async function loadHomepageData() {
   await Promise.all([
+    loadHomeOngoingRequests(),
     loadCommunityReports(),
     loadHazardAlerts(),
     loadEvacuationSummary(),

@@ -120,6 +120,12 @@ async function logSecurityEvent(connOrPool, { userId = null, email = null, event
  * Any attempt to request another role is rejected explicitly (HTTP 403) and logged.
  */
 async function register(req, res) {
+  return res.status(403).json({
+    error: 'Email verification via 6-digit OTP is required to create a Resident account.',
+  });
+}
+
+async function registerLegacyDisabled(req, res) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({ error: errors.array()[0].msg, errors: errors.array() });

@@ -1,14 +1,14 @@
 {
-  "name": "GeoSafe — Barangay Bayanan",
+  "name": "GeoSafe â€” Barangay Bayanan",
   "short_name": "GeoSafe",
   "icons": [
     {
-      "src": "/assets/icons/android-chrome-192x192.png?v=20261205a",
+      "src": "/assets/icons/android-chrome-192x192.png?v=20261205b",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/assets/icons/android-chrome-512x512.png?v=20261205a",
+      "src": "/assets/icons/android-chrome-512x512.png?v=20261205b",
       "sizes": "512x512",
       "type": "image/png"
     }

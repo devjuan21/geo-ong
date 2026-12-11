@@ -184,6 +184,7 @@ function formatRescueForPortal(r, updates = [], photos = [], meta = {}) {
   const countVal = category === 'exact' && r.people_count !== null ? Number(r.people_count) : null;
   const assignedUnit = meta.assignedUnit || null;
   const assignedResponderName = meta.assignedResponderName || null;
+  const assignedResponderCode = meta.assignedResponderCode || null;
   const assignmentStatus = meta.assignmentStatus || null;
   const responderContact = assignedResponderName
     ? `Responder: ${assignedResponderName}${assignmentStatus ? ` (${assignmentStatus})` : ''}`
@@ -200,12 +201,20 @@ function formatRescueForPortal(r, updates = [], photos = [], meta = {}) {
     peopleCountDisplay: formatPeopleCountDisplay(countVal, category),
     assignedResponderId: meta.assignedResponderId || null,
     assignedResponderName,
+    assignedResponderCode,
     assignedUnit,
     assignmentStatus,
+    acceptedAt: meta.acceptedAt || null,
+    enRouteAt: meta.enRouteAt || null,
+    onSceneAt: meta.onSceneAt || null,
+    completedAt: meta.completedAt || null,
     responderContact,
     conversationId: meta.conversationId || null,
     conversationStatus: meta.conversationStatus || null,
     conversationArchived: Boolean(meta.conversationArchived),
+    conversationUnreadCount: Number(meta.conversationUnreadCount || 0),
+    verifiedAt: r.verified_at || null,
+    isPublic: Boolean(r.is_public),
     vulnerableDetails: r.vulnerable_details || 'None specified',
     location: r.address || 'Barangay Bayanan, Muntinlupa City',
     landmark: r.landmark || '',
@@ -305,7 +314,7 @@ router.get('/dashboard/summary', requireRole('resident', 'admin'), async (req, r
 router.get('/reports/public', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      "SELECT id, reference_number, incident_type, title, description, latitude, longitude, address, status, created_at FROM reports WHERE is_public = TRUE AND source_rescue_id IS NULL AND status IN ('verified', 'dispatched', 'responding', 'on_site', 'in_progress') ORDER BY created_at DESC LIMIT 50"
+      "SELECT id, reference_number, incident_type, title, description, latitude, longitude, address, status, created_at FROM reports WHERE is_public = TRUE AND status IN ('verified', 'dispatched', 'responding', 'on_site', 'in_progress') ORDER BY created_at DESC LIMIT 50"
     );
     return res.json(rows.map((r) => formatReportForPortal(r)));
   } catch (err) {
@@ -463,7 +472,8 @@ async function loadRescuePortalEnrichment(rescueIds, userId, isResidentUser) {
     const [assignRows] = await pool.query(
       `SELECT DISTINCT ON (ra.rescue_id)
               ra.rescue_id, ra.responder_user_id, ra.assignment_status,
-              u.name AS responder_name,
+              ra.accepted_at, ra.en_route_at, ra.on_scene_at, ra.completed_at,
+              u.name AS responder_name, u.user_code AS responder_code,
               rp.assigned_unit, rp.department
        FROM rescue_assignments ra
        JOIN users u ON u.id = ra.responder_user_id
@@ -477,24 +487,34 @@ async function loadRescuePortalEnrichment(rescueIds, userId, isResidentUser) {
       metaByRescue.set(a.rescue_id, {
         assignedResponderId: Number(a.responder_user_id),
         assignedResponderName: a.responder_name || 'Responder',
+        assignedResponderCode: a.responder_code || null,
         assignedUnit: a.assigned_unit || a.department || 'Barangay Bayanan Response Unit',
         assignmentStatus: a.assignment_status || 'Assigned',
+        acceptedAt: a.accepted_at || null,
+        enRouteAt: a.en_route_at || null,
+        onSceneAt: a.on_scene_at || null,
+        completedAt: a.completed_at || null,
         conversationId: null,
         conversationStatus: null,
         conversationArchived: false,
+        conversationUnreadCount: 0,
       });
     }
 
     const [convRows] = await pool.query(
       `SELECT DISTINCT ON (c.rescue_id)
               c.id AS conversation_id, c.rescue_id, c.status AS conversation_status,
-              COALESCE(cp.is_archived, FALSE) AS is_archived
+              COALESCE(cp.is_archived, FALSE) AS is_archived,
+              (SELECT COUNT(*)::int FROM conversation_messages cm
+               WHERE cm.conversation_id = c.id
+                 AND cm.sender_user_id <> ?
+                 AND (cp.last_read_at IS NULL OR cm.created_at > cp.last_read_at)) AS unread_count
        FROM conversations c
        LEFT JOIN conversation_participants cp
          ON cp.conversation_id = c.id AND cp.user_id = ?
        WHERE c.rescue_id IN (${inClause.placeholders})
        ORDER BY c.rescue_id, c.id DESC`,
-      [userId, ...inClause.params]
+      [userId, userId, ...inClause.params]
     );
     for (const c of convRows) {
       const cur = metaByRescue.get(c.rescue_id) || {};
@@ -503,6 +523,7 @@ async function loadRescuePortalEnrichment(rescueIds, userId, isResidentUser) {
         conversationId: Number(c.conversation_id),
         conversationStatus: c.conversation_status || 'Active',
         conversationArchived: Boolean(c.is_archived),
+        conversationUnreadCount: Number(c.unread_count || 0),
       });
     }
   } catch {
@@ -2940,20 +2961,90 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
 
       const refCode = rescueRow.reference_number || `RES-${rescueRow.id}`;
       let nextRescueStatus = rescueRow.status;
-      const nextIsPublic = false;
+      let nextIsPublic = false;
+      let linkedPublicIncident = null;
 
       if (action === 'verify') {
+        const rawEmergency = String(rescueRow.emergency_type || '');
+        const requestedHazard = String((req.body && req.body.publicHazardType) || '').trim();
+        let hazardType = null;
+        if (/fire|smoke|burn/i.test(rawEmergency)) {
+          hazardType = 'Fire';
+        } else if (/flood|water|submerged/i.test(rawEmergency)) {
+          hazardType = 'Flood';
+        } else if (requestedHazard === 'Fire' || requestedHazard === 'Flood') {
+          hazardType = requestedHazard;
+        }
+
+        if (!hazardType) {
+          await conn.rollback();
+          return res.status(400).json({
+            error: 'Only qualifying Fire or Flood rescue requests can be verified for public awareness.',
+          });
+        }
+
+        nextIsPublic = true;
         await conn.query(
           `UPDATE rescue_requests
            SET verified_by = ?,
                verified_at = CURRENT_TIMESTAMP,
-               is_public = FALSE,
+               is_public = TRUE,
                updated_at = CURRENT_TIMESTAMP
            WHERE id = ?`,
           [req.user.id, rescueRow.id]
         );
 
-        const verifyNote = reason || `${req.user.name || 'Responder'} verified the rescue situation on scene (kept private).`;
+        const publicTitle = `${hazardType} Emergency — Public Awareness`;
+        const publicDescription = String(rescueRow.description || '').trim() ||
+          `${hazardType} emergency verified at ${rescueRow.address || 'Barangay Bayanan, Muntinlupa City'}.`;
+        const publicAddress = String(rescueRow.address || 'Barangay Bayanan, Muntinlupa City').slice(0, 255);
+
+        const [existingLinkedRows] = await conn.query(
+          `SELECT * FROM reports WHERE source_rescue_id = ? LIMIT 1 FOR UPDATE`,
+          [rescueRow.id]
+        );
+
+        let publicReportId = null;
+        if (existingLinkedRows.length) {
+          publicReportId = existingLinkedRows[0].id;
+          await conn.query(
+            `UPDATE reports
+             SET incident_type = ?,
+                 title = ?,
+                 description = ?,
+                 address = ?,
+                 status = 'verified',
+                 is_public = TRUE,
+                 verified_by = ?,
+                 verified_at = CURRENT_TIMESTAMP,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [hazardType, publicTitle, publicDescription, publicAddress, req.user.id, publicReportId]
+          );
+        } else {
+          const publicRef = `PUB-${refCode}`.slice(0, 30);
+          const [insertReport] = await conn.query(
+            `INSERT INTO reports
+               (reference_number, user_id, incident_type, title, description, latitude, longitude, address,
+                status, is_public, verified_by, verified_at, source_rescue_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'verified', TRUE, ?, CURRENT_TIMESTAMP, ?)`,
+            [
+              publicRef,
+              rescueRow.user_id,
+              hazardType,
+              publicTitle,
+              publicDescription,
+              rescueRow.latitude,
+              rescueRow.longitude,
+              publicAddress,
+              req.user.id,
+              rescueRow.id,
+            ]
+          );
+          publicReportId = insertReport.insertId;
+        }
+
+        const verifyNote = reason || `${req.user.name || 'Responder'} verified this ${hazardType} incident for public awareness.`;
         await conn.query(
           `INSERT INTO rescue_updates (rescue_id, responder_user_id, status_update, work_notes, is_internal_only)
            VALUES (?, ?, 'On Scene', ?, FALSE)`,
@@ -2964,6 +3055,9 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
            VALUES (?, ?, ?, ?, ?)`,
           [rescueRow.id, rescueRow.status, rescueRow.status, req.user.id, verifyNote]
         );
+
+        const [linkedRows] = await conn.query('SELECT * FROM reports WHERE id = ? LIMIT 1', [publicReportId]);
+        linkedPublicIncident = linkedRows[0] || null;
       } else {
         nextRescueStatus = 'Cancelled';
         await conn.query(
@@ -3000,9 +3094,9 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
         `INSERT INTO notifications (title, message, category, created_by)
          VALUES (?, ?, 'Alert', ?)`,
         [
-          action === 'verify' ? `Rescue Verified: ${refCode}` : `Rescue Request Rejected: ${refCode}`,
+          action === 'verify' ? `Incident Verified for Public Awareness: ${refCode}` : `Rescue Request Rejected: ${refCode}`,
           action === 'verify'
-            ? `Rescue request ${refCode} has been verified by ${req.user.name || 'the responder'}.`
+            ? `Rescue request ${refCode} has been verified by ${req.user.name || 'the responder'} and published to the community safety map.`
             : `Rescue request ${refCode} was rejected as unverified. Reason: ${reason}`,
           req.user.id,
         ]
@@ -3029,7 +3123,12 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
           action === 'verify' ? 'RESPONDER_VERIFY_RESCUE' : 'RESPONDER_REJECT_RESCUE',
           rescueRow.id,
           JSON.stringify({ status: rescueRow.status, is_public: Boolean(rescueRow.is_public) }),
-          JSON.stringify({ status: nextRescueStatus, is_public: nextIsPublic, reason: reason || null }),
+          JSON.stringify({
+            status: nextRescueStatus,
+            is_public: nextIsPublic,
+            linked_report_id: linkedPublicIncident ? linkedPublicIncident.id : null,
+            reason: reason || null,
+          }),
           req.ip || null,
           req.headers['user-agent'] || null,
         ]
@@ -3039,6 +3138,7 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
 
       emitReportVerificationResult({
         rescueId: rescueRow.id,
+        reportId: linkedPublicIncident ? linkedPublicIncident.id : undefined,
         assignmentType: 'rescue',
         referenceNumber: refCode,
         userId: rescueRow.user_id,
@@ -3047,6 +3147,13 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
         isPublic: nextIsPublic,
         reason: action === 'reject' ? reason : undefined,
       });
+
+      if (action === 'verify' && linkedPublicIncident) {
+        emitPublicVerifiedReport(linkedPublicIncident);
+        setImmediate(() => {
+          dispatchVerifiedIncidentEmails(linkedPublicIncident).catch(() => {});
+        });
+      }
 
       emitStatusUpdate({
         rescueId: rescueRow.id,
@@ -3060,14 +3167,24 @@ router.patch('/responder/assignments/:id/verify', requireRole('responder', 'admi
 
       return res.json({
         message: action === 'verify'
-          ? 'Rescue situation verified and kept private.'
+          ? 'Incident verified and published for public awareness.'
           : 'Rescue request rejected and kept private.',
-        linkedPublicIncident: null,
+        linkedPublicIncident: linkedPublicIncident
+          ? {
+              id: linkedPublicIncident.id,
+              referenceNumber: linkedPublicIncident.reference_number,
+              incidentType: linkedPublicIncident.incident_type,
+              status: linkedPublicIncident.status,
+              isPublic: Boolean(linkedPublicIncident.is_public),
+              verifiedAt: linkedPublicIncident.verified_at,
+            }
+          : null,
         rescue: {
           id: rescueRow.id,
           referenceNumber: refCode,
           status: nextRescueStatus,
-          isPublic: false,
+          isPublic: nextIsPublic,
+          verifiedBy: req.user.id,
           verifiedAt: new Date().toISOString(),
         },
       });

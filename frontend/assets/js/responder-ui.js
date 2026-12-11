@@ -159,9 +159,17 @@ const GeoSafeResponderUI = {
           background-color: #ffffff;
           border-right: 1px solid #EEEEEE;
           z-index: 40;
-          transition: width 250ms cubic-bezier(0.4, 0, 0.2, 1);
+          transition:
+            width 250ms cubic-bezier(0.4, 0, 0.2, 1),
+            background-color 300ms ease,
+            border-color 300ms ease;
           overflow: hidden;
           box-shadow: 2px 0 12px rgba(32, 32, 32, 0.03);
+        }
+        html.dark #geosafe-responder-sidebar {
+          background-color: var(--md-sys-color-surface-container-low, #111A2E);
+          border-right-color: var(--md-sys-color-outline, #334155);
+          box-shadow: 2px 0 16px rgba(0, 0, 0, 0.35);
         }
         body.gs-resp-shell.gs-resp-sidebar-collapsed #geosafe-responder-sidebar {
           width: var(--gs-resp-sidebar-collapsed-width);
@@ -510,6 +518,9 @@ const GeoSafeResponderUI = {
                 <span id="header-duty-label">Not Configured</span>
                 <svg class="w-3 h-3 text-slate-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
               </button>
+
+              <!-- Theme Toggle (Light / Dark) -->
+              ${window.GeoSafeTheme ? window.GeoSafeTheme.renderToggleButton({ showLabel: false }) : ''}
 
               <!-- Notification Bell with Unread Badge -->
               <button onclick="GeoSafeResponderUI.openNotificationsModal()" id="header-notif-btn" class="relative p-1.5 rounded-md text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none flex-shrink-0" title="Notifications">

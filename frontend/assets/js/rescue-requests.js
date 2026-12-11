@@ -57,8 +57,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     'rescue-assignment-updated',
     'rescue-status-updated',
     'status-update',
+    'report-verification-result',
     'assignment:outcome',
     'rescue:transport-updated',
+    'conversation:new-message',
+    'messages:unread-update',
     'reconnect-sync',
   ]);
   window.addEventListener('geosafe:realtime-update', (ev) => {
@@ -94,6 +97,14 @@ async function loadRescueRequests() {
     if (container) {
       container.classList.remove('hidden');
       renderRescueCards(list);
+      const openRef = new URLSearchParams(window.location.search || '').get('openRef');
+      if (openRef) {
+        const targetCard = document.querySelector(`[data-rescue-ref="${CSS.escape(openRef)}"]`);
+        if (targetCard) {
+          targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          targetCard.classList.add('ring-2', 'ring-[#2563EB]');
+        }
+      }
     }
   } catch (err) {
     if (reqSeq !== rescueRequestsLoadSeq) return;
@@ -115,8 +126,23 @@ function renderRescueCards(requests) {
   const listEl = document.getElementById('rescue-cards-list');
   if (!listEl) return;
 
-  listEl.innerHTML = requests.map(r => `
-    <div class="bg-white rounded-lg border border-slate-200 shadow-subtle p-5 sm:p-6 transition-all hover:hover:border-slate-300">
+  listEl.innerHTML = requests.map(r => {
+    const hasResponder = Boolean(r.assignedResponderId || r.assignedResponderName);
+    const msgQs = new URLSearchParams({
+      ...(r.conversationId ? { conversationId: String(r.conversationId) } : {}),
+      ...(r.dbId ? { rescueId: String(r.dbId) } : {}),
+      from: 'rescue-requests',
+      ...(r.id ? { openRef: String(r.id) } : {}),
+    });
+    const unread = Number(r.conversationUnreadCount || 0);
+    const responderTimes = [
+      r.acceptedAt ? `Accepted: ${formatDispatchTimestamp(r.acceptedAt)}` : '',
+      r.onSceneAt ? `Arrived: ${formatDispatchTimestamp(r.onSceneAt)}` : '',
+      r.completedAt ? `Completed: ${formatDispatchTimestamp(r.completedAt)}` : '',
+    ].filter(Boolean).join(' · ');
+
+    return `
+    <div data-rescue-ref="${escapeRescueHtml(r.id)}" class="bg-white rounded-lg border border-slate-200 shadow-subtle p-5 sm:p-6 transition-all hover:border-slate-300">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-md bg-emergency-100 text-emergency-600 flex items-center justify-center flex-shrink-0">
@@ -124,17 +150,17 @@ function renderRescueCards(requests) {
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-mono text-sm font-bold text-slate-900">${r.id}</span>
+              <span class="font-mono text-sm font-bold text-slate-900">${escapeRescueHtml(r.id)}</span>
               ${GeoSafeUI.renderPriorityBadge(r.priority)}
             </div>
             <p class="text-xs text-slate-400 mt-0.5">Requested: ${GeoSafeUI.formatDate(r.requestDate)}</p>
           </div>
         </div>
 
-        <div>
+        <div class="flex items-center gap-2 flex-wrap">
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${r.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-emergency-50 text-emergency-700 border border-emergency-200 animate-pulse'}">
             <span class="w-1.5 h-1.5 rounded-full ${r.status === 'Completed' ? 'bg-emerald-500' : 'bg-red-500'}"></span>
-            <span>${r.status}</span>
+            <span>${escapeRescueHtml(String(r.status || '').toLowerCase() === 'pending dispatch' ? 'Pending Acceptance' : r.status)}</span>
           </span>
         </div>
       </div>
@@ -143,56 +169,72 @@ function renderRescueCards(requests) {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-4 text-xs">
         <div>
           <span class="text-slate-400 font-medium block">Emergency Type:</span>
-          <span class="text-slate-900 font-bold text-sm mt-0.5 block">${r.emergencyType}</span>
-          <p class="text-slate-600 mt-1 leading-relaxed">${r.description}</p>
+          <span class="text-slate-900 font-bold text-sm mt-0.5 block">${escapeRescueHtml(r.emergencyType)}</span>
+          <p class="text-slate-600 mt-1 leading-relaxed">${escapeRescueHtml(r.description)}</p>
         </div>
         <div class="space-y-2 bg-slate-50 p-3.5 rounded-md border border-slate-200/60">
           <div>
             <span class="text-slate-500 font-medium">Persons Needing Assistance:</span>
-            <span class="font-bold text-slate-900 ml-1">${r.peopleCountDisplay || (r.peopleCountCategory === 'more_than_10' ? 'More than 10' : r.peopleCountCategory === 'unknown' || !r.peopleCount ? 'Unknown' : `${r.peopleCount} individuals`)}</span>
+            <span class="font-bold text-slate-900 ml-1">${escapeRescueHtml(r.peopleCountDisplay || (r.peopleCountCategory === 'more_than_10' ? 'More than 10' : r.peopleCountCategory === 'unknown' || !r.peopleCount ? 'Unknown' : `${r.peopleCount} individuals`))}</span>
           </div>
           ${r.vulnerableDetails ? `
             <div>
               <span class="text-slate-500 font-medium">Vulnerable Details:</span>
-              <span class="font-semibold text-emergency-700 ml-1">${r.vulnerableDetails}</span>
+              <span class="font-semibold text-emergency-700 ml-1">${escapeRescueHtml(r.vulnerableDetails)}</span>
             </div>
           ` : ''}
           <div>
             <span class="text-slate-500 font-medium">Location:</span>
-            <span class="font-medium text-slate-800 ml-1">${r.location}</span>
+            <span class="font-medium text-slate-800 ml-1">${escapeRescueHtml(r.location)}</span>
           </div>
           ${r.landmark ? `
             <div>
               <span class="text-slate-500 font-medium">Landmark:</span>
-              <span class="font-medium text-slate-800 ml-1">${r.landmark}</span>
+              <span class="font-medium text-slate-800 ml-1">${escapeRescueHtml(r.landmark)}</span>
             </div>
           ` : ''}
         </div>
       </div>
 
-      <!-- Assigned Unit & Contact -->
+      <!-- Assigned Responder & Contextual Quick Actions -->
       <div class="p-3.5 bg-brand-50/70 border border-brand-100 rounded-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs mb-4">
-        <div>
-          <span class="text-[10px] font-bold text-brand-700 uppercase tracking-wider block">Assigned Rescue Unit</span>
-          ${(r.assignedUnit || r.assignedResponderName) ? `
-            <span class="text-xs font-bold text-slate-900">${escapeRescueHtml(r.assignedUnit || 'Barangay Bayanan Response Unit')}</span>
-            <p class="text-[11px] text-slate-600">${escapeRescueHtml(r.responderContact || `Responder: ${r.assignedResponderName}`)}</p>
+        <div class="min-w-0">
+          <span class="text-[10px] font-bold text-brand-700 uppercase tracking-wider block">Responder Information</span>
+          ${hasResponder ? `
+            <span class="text-xs font-bold text-slate-900">${escapeRescueHtml(r.assignedResponderName || 'Assigned Responder')}${r.assignedResponderCode ? ` (${escapeRescueHtml(r.assignedResponderCode)})` : ''}</span>
+            <p class="text-[11px] text-slate-600">${escapeRescueHtml(r.assignedUnit || 'Barangay Bayanan Response Unit')} · ${escapeRescueHtml(r.assignmentStatus || r.status)}</p>
+            ${responderTimes ? `<p class="text-[11px] text-slate-500 mt-0.5">${escapeRescueHtml(responderTimes)}</p>` : ''}
           ` : (r.status === 'Completed' || r.status === 'Cancelled') ? `
             <span class="text-xs font-bold text-slate-900">Operation ${escapeRescueHtml(r.status)}</span>
             <p class="text-[11px] text-slate-500">No active unit assignment</p>
           ` : `
-            <span class="text-xs font-bold text-slate-900">Pending Dispatch</span>
-            <p class="text-[11px] text-slate-500">Awaiting responder assignment from Barangay Bayanan EOC</p>
+            <span class="text-xs font-bold text-slate-900">Awaiting Responder Acceptance</span>
+            <p class="text-[11px] text-slate-500">No responder has accepted this request yet.</p>
           `}
         </div>
-        <div class="text-[11px] text-slate-500">
-          <span class="italic text-[10px] text-slate-400 block sm:text-right">*Official priority assigned by Barangay Bayanan EOC</span>
+        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+          ${hasResponder ? `
+            <a href="messages.html?${msgQs.toString()}"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A58CA] hover:bg-[#084298] text-white font-bold text-xs shadow-subtle transition-colors whitespace-nowrap">
+              ${GeoSafeUI.getIcon('message-square', 'w-3.5 h-3.5')}
+              <span>${r.conversationStatus === 'Closed' ? 'Message Responder (Closed)' : 'Message Responder'}</span>
+              ${unread > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-[#DC2626] text-white text-[10px] font-bold leading-none">${unread}</span>` : ''}
+            </a>
+          ` : `
+            <button type="button" disabled class="px-3 py-1.5 rounded-md border border-slate-200 bg-slate-100 text-slate-400 font-semibold text-xs cursor-not-allowed">
+              Awaiting Responder Acceptance
+            </button>
+          `}
+          <button type="button" onclick="this.closest('[data-rescue-ref]').querySelector('[data-activity-panel]').classList.toggle('hidden')"
+            class="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors">
+            View Responder Activity
+          </button>
         </div>
       </div>
 
-      <!-- Live Operations Updates -->
-      <div>
-        <h5 class="text-xs font-bold text-slate-800 mb-2">Live Dispatch Updates</h5>
+      <!-- Live Operations Updates / Responder Activity Timeline -->
+      <div data-activity-panel>
+        <h5 class="text-xs font-bold text-slate-800 mb-2">Responder Activity &amp; Dispatch Updates</h5>
         <div class="space-y-2.5">
           ${(() => {
             const normalizedUpdates = (Array.isArray(r.updates) ? r.updates : [])
@@ -219,7 +261,8 @@ function renderRescueCards(requests) {
         </div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function setupRescueForm() {

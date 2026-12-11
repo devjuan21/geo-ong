@@ -285,7 +285,6 @@
     reports: 'Disaster Reports & Rescue Requests',
     responders: 'Responder Personnel & Dispatch',
     users: 'User Account Management',
-    'password-assistance': 'Password Reset Requests',
     alerts: 'Emergency Alerts & Notifications',
     analytics: 'Reports & Analytics',
     settings: 'System Settings & Maintenance',
@@ -390,10 +389,19 @@
     setInterval(update, 1000);
   }
 
-  function switchAdminSection(sectionKey) {
-    const validSections = ['dashboard', 'reports', 'responders', 'users', 'password-assistance', 'alerts', 'analytics', 'settings', 'audit', 'messages', 'facilities'];
+  function switchAdminSection(sectionKey, opts = {}) {
+    const validSections = ['dashboard', 'reports', 'responders', 'users', 'alerts', 'analytics', 'settings', 'audit', 'messages', 'facilities'];
     const target = validSections.includes(sectionKey) ? sectionKey : 'dashboard';
     state.currentSection = target;
+
+    if (!opts.skipHistory && typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
+      const targetHash = `#${target}`;
+      if (window.location.hash !== targetHash) {
+        try {
+          window.history.pushState({ section: target }, '', targetHash);
+        } catch (_) {}
+      }
+    }
 
     validSections.forEach((sec) => {
       const panel = document.getElementById(`section-${sec}`);
@@ -433,8 +441,6 @@
       loadRespondersList();
     } else if (target === 'users') {
       loadUsersList();
-    } else if (target === 'password-assistance') {
-      loadPasswordAssistanceTickets();
     } else if (target === 'alerts') {
       loadBroadcastCategories();
       handleExpirationDurationChange();
@@ -450,9 +456,75 @@
     } else if (target === 'messages') {
       loadAdminConversationsList();
     } else if (target === 'facilities') {
-      switchSection('settings');
+      switchAdminSection('settings', opts);
       return;
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', (ev) => {
+      const hashKey = (window.location.hash || '').replace(/^#/, '');
+      const nextSection = (ev.state && ev.state.section) || hashKey || 'dashboard';
+      if (nextSection !== state.currentSection) {
+        switchAdminSection(nextSection, { skipHistory: true });
+      }
+    });
+  }
+
+  function navigateFromDashboardKpi(target, options = {}) {
+    if (target === 'reports') {
+      const status = options.status || 'all';
+      const type = options.type || 'all';
+      state.reports.filters.status = status;
+      state.reports.filters.type = type;
+      state.reports.filters.search = '';
+      state.reports.pagination.page = 1;
+
+      const searchInput = document.getElementById('reports-search-input');
+      if (searchInput) searchInput.value = '';
+
+      document.querySelectorAll('.report-filter-btn').forEach((b) => {
+        const isMatch = (b.getAttribute('data-report-filter') || 'all') === status;
+        b.className = isMatch
+          ? 'report-filter-btn px-3 py-1 rounded-lg bg-[#202020] text-[#FFF9E8] font-bold'
+          : 'report-filter-btn px-3 py-1 rounded-lg text-[#555555] hover:text-[#202020]';
+      });
+
+      const typeSelect = document.getElementById('reports-type-select');
+      if (typeSelect) typeSelect.value = type;
+    } else if (target === 'responders') {
+      const availSelect = document.getElementById('responders-availability-filter');
+      if (availSelect) {
+        availSelect.value = options.availability || 'all';
+      }
+    } else if (target === 'users') {
+      const role = options.role === 'responder' ? 'responder' : 'resident';
+      state.users.filters.role = role;
+      if (options.status !== undefined) {
+        state.users.filters.status = options.status;
+        const statusSel = document.getElementById('users-status-select');
+        if (statusSel) statusSel.value = options.status;
+      }
+      if (options.locationStatus !== undefined) {
+        state.users.filters.locationStatus = options.locationStatus;
+        const locSel = document.getElementById('users-location-filter-select');
+        if (locSel) locSel.value = options.locationStatus;
+      }
+      state.users.pagination.page = 1;
+      const btnRes = document.getElementById('users-tab-residents');
+      const btnResp = document.getElementById('users-tab-responders');
+      if (btnRes && btnResp) {
+        if (role === 'resident') {
+          btnRes.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg bg-[#202020] text-[#FFF9E8] font-bold';
+          btnResp.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg text-[#555555] hover:text-[#202020] font-bold';
+        } else {
+          btnRes.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg text-[#555555] hover:text-[#202020] font-bold';
+          btnResp.className = 'user-role-tab-btn px-4 py-1.5 rounded-lg bg-[#202020] text-[#FFF9E8] font-bold';
+        }
+      }
+    }
+
+    switchAdminSection(target);
   }
 
   // ============================================================================
@@ -673,7 +745,7 @@
       }
     }
 
-    const isFacilityFilter = ['facilities', 'hospital', 'health_center'].includes(filterType);
+    const isFacilityFilter = ['facilities', 'hospital', 'health_center', 'evacuation_center'].includes(filterType);
     const visibleItems = (filterType === 'responder' || isFacilityFilter)
       ? []
       : items.filter((item) => {
@@ -684,25 +756,37 @@
 
     const allFacilities = Array.isArray(state.overview.hospitals) ? state.overview.hospitals : [];
     const filteredFacilities = allFacilities.filter((fac) => {
+      if (filterType === 'evacuation_center') return false;
       if (filterType === 'hospital') return fac.facilityType === 'Hospital';
       if (filterType === 'health_center') return fac.facilityType === 'Health Center';
       return true;
     });
-    const showHospitalsToggle = document.getElementById('map-toggle-hospitals');
-    const showFacilities = isFacilityFilter || (showHospitalsToggle ? showHospitalsToggle.checked : true);
+    const showFacilities = ['all', 'facilities', 'hospital', 'health_center'].includes(filterType);
 
-    state.lastVisibleMapItemsCount = isFacilityFilter ? filteredFacilities.length : visibleItems.length;
+    const allEvacCenters = Array.isArray(state.overview.evacuationCenters) ? state.overview.evacuationCenters : [];
+    const validEvacCenters = allEvacCenters.filter((evac) => Number.isFinite(Number(evac.latitude)) && Number.isFinite(Number(evac.longitude)));
+    const showEvacCenters = ['all', 'facilities', 'evacuation_center'].includes(filterType);
+    const showEoc = ['all', 'facilities'].includes(filterType);
+
+    const visibleFacilityCount =
+      (filterType === 'evacuation_center' ? validEvacCenters.length : 0) +
+      (filterType === 'facilities' ? filteredFacilities.length + validEvacCenters.length : 0) +
+      ((filterType === 'hospital' || filterType === 'health_center') ? filteredFacilities.length : 0);
+
+    state.lastVisibleMapItemsCount = isFacilityFilter ? visibleFacilityCount : visibleItems.length;
     updateAdminMapCountBadge();
 
     const emptyOverlay = document.getElementById('admin-map-empty');
     if (emptyOverlay) {
-      const hasVisible = isFacilityFilter ? filteredFacilities.length > 0 : visibleItems.length > 0;
+      const hasVisible = isFacilityFilter ? visibleFacilityCount > 0 : visibleItems.length > 0;
       emptyOverlay.classList.toggle('hidden', hasVisible);
       const emptyText = document.getElementById('admin-map-empty-text');
       if (emptyText) {
-        emptyText.textContent = isFacilityFilter
-          ? 'No matching facilities are currently available.'
-          : 'No incident locations are currently available.';
+        emptyText.textContent = filterType === 'evacuation_center'
+          ? 'No registered evacuation centers are currently available.'
+          : isFacilityFilter
+            ? 'No matching facilities are currently available.'
+            : 'No incident locations are currently available.';
       }
     }
 
@@ -807,41 +891,48 @@
 
     const nextStaticKeys = new Set();
 
-    // Render evacuation centers incrementally
-    const evacCenters = state.overview.evacuationCenters || [];
-    const evacIcon =
-      window.GeoSafeMapping && typeof window.GeoSafeMapping.createCustomIcon === 'function'
-        ? window.GeoSafeMapping.createCustomIcon('evacuation')
-        : null;
-    evacCenters.forEach((evac) => {
-      if (!Number.isFinite(evac.latitude) || !Number.isFinite(evac.longitude)) return;
-      const key = `evac:${evac.id || evac.name}`;
-      nextStaticKeys.add(key);
-      if (!state.staticMapMarkersByKey.has(key)) {
-        const evacMarker = evacIcon
-          ? L.marker([evac.latitude, evac.longitude], { icon: evacIcon, zIndexOffset: 200 })
-          : L.circleMarker([evac.latitude, evac.longitude], {
-            radius: 8,
-            color: '#278653',
-            weight: 2,
-            fillColor: '#D1FAE5',
-            fillOpacity: 0.9
+    // Render evacuation centers incrementally when visible under the active filter
+    if (showEvacCenters) {
+      const evacIcon =
+        window.GeoSafeMapping && typeof window.GeoSafeMapping.createCustomIcon === 'function'
+          ? window.GeoSafeMapping.createCustomIcon('evacuation')
+          : null;
+      validEvacCenters.forEach((evac) => {
+        const eLat = Number(evac.latitude);
+        const eLng = Number(evac.longitude);
+        const key = `evac:${evac.id || evac.name}`;
+        nextStaticKeys.add(key);
+        if (!state.staticMapMarkersByKey.has(key)) {
+          const evacMarker = evacIcon
+            ? L.marker([eLat, eLng], { icon: evacIcon, zIndexOffset: 200 })
+            : L.circleMarker([eLat, eLng], {
+              radius: 8,
+              color: '#278653',
+              weight: 2,
+              fillColor: '#D1FAE5',
+              fillOpacity: 0.9
+            });
+          const statusLabel = evac.status || 'Standby';
+          evacMarker.bindTooltip(`Evacuation Center: ${escapeHtml(evac.name)} (${escapeHtml(statusLabel)})`, {
+            direction: 'top'
           });
-        evacMarker.bindTooltip(`Evacuation Center: ${escapeHtml(evac.name)}`, {
-          direction: 'top'
-        });
-        evacMarker.bindPopup(`
-          <div class="p-1.5 text-xs font-sans">
-            <div class="text-[10px] font-bold text-[#278653] uppercase tracking-wider mb-0.5">Evacuation Center</div>
-            <div class="font-bold text-[#202020]">${escapeHtml(evac.name)}</div>
-            <div class="text-[11px] text-[#6B7280]">${escapeHtml(evac.address || 'Barangay Bayanan, Muntinlupa City')}</div>
-          </div>
-        `);
-        evacMarker.addTo(state.mapLayerGroup);
-        state.staticMapMarkersByKey.set(key, evacMarker);
-      }
-      bounds.extend([evac.latitude, evac.longitude]);
-    });
+          evacMarker.bindPopup(`
+            <div class="p-1.5 text-xs font-sans space-y-1 max-w-[260px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold text-[#278653] uppercase tracking-wider">Evacuation Center</span>
+                <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold bg-emerald-50 text-[#278653] border-emerald-200">${escapeHtml(statusLabel)}</span>
+              </div>
+              <div class="font-bold text-[#0f172a]">${escapeHtml(evac.name)}</div>
+              ${evac.address ? `<div class="text-[11px] text-[#475569]">${escapeHtml(evac.address)}</div>` : ''}
+              <div class="text-[10px] font-mono text-[#64748b]">${eLat.toFixed(6)}, ${eLng.toFixed(6)}</div>
+            </div>
+          `);
+          evacMarker.addTo(state.mapLayerGroup);
+          state.staticMapMarkersByKey.set(key, evacMarker);
+        }
+        bounds.extend([eLat, eLng]);
+      });
+    }
 
     // Render Hospitals and Health Centers incrementally
     if (showFacilities) {
@@ -891,7 +982,7 @@
 
     // Plot Official GeoSafe Emergency Operations Center (EOC) Marker incrementally
     const eoc = state.overview.eocLocation || (window.GeoSafeMapping && typeof window.GeoSafeMapping.getEocLocation === 'function' ? window.GeoSafeMapping.getEocLocation() : null);
-    if (eoc && Number.isFinite(Number(eoc.latitude)) && Number.isFinite(Number(eoc.longitude))) {
+    if (showEoc && eoc && Number.isFinite(Number(eoc.latitude)) && Number.isFinite(Number(eoc.longitude))) {
       const eocLat = Number(eoc.latitude);
       const eocLng = Number(eoc.longitude);
       nextStaticKeys.add('eoc');
@@ -1034,12 +1125,23 @@
       const elResp = document.getElementById('stat-available-responders');
       const elResidents = document.getElementById('stat-registered-residents');
 
-      if (elTotal) elTotal.textContent = Number(s.totalReports || 0).toLocaleString();
-      if (elPending) elPending.textContent = Number(s.pendingReview || 0).toLocaleString();
-      if (elVerified) elVerified.textContent = Number(s.verifiedIncidents || 0).toLocaleString();
-      if (elActive) elActive.textContent = Number(s.activeRescues || 0).toLocaleString();
-      if (elResp) elResp.textContent = Number(s.availableResponders || 0).toLocaleString();
-      if (elResidents) elResidents.textContent = Number(s.registeredResidents || s.residentsCount || 0).toLocaleString();
+      if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+        window.GeoSafeCounter.animateGroup([
+          { el: elTotal, value: Number(s.totalReports || 0) },
+          { el: elPending, value: Number(s.pendingReview || 0) },
+          { el: elVerified, value: Number(s.verifiedIncidents || 0) },
+          { el: elActive, value: Number(s.activeRescues || 0) },
+          { el: elResp, value: Number(s.availableResponders || 0) },
+          { el: elResidents, value: Number(s.registeredResidents || s.residentsCount || 0) },
+        ]);
+      } else {
+        if (elTotal) elTotal.textContent = Number(s.totalReports || 0).toLocaleString();
+        if (elPending) elPending.textContent = Number(s.pendingReview || 0).toLocaleString();
+        if (elVerified) elVerified.textContent = Number(s.verifiedIncidents || 0).toLocaleString();
+        if (elActive) elActive.textContent = Number(s.activeRescues || 0).toLocaleString();
+        if (elResp) elResp.textContent = Number(s.availableResponders || 0).toLocaleString();
+        if (elResidents) elResidents.textContent = Number(s.registeredResidents || s.residentsCount || 0).toLocaleString();
+      }
 
       // Update Pending Badge in sidebar
       const navBadge = document.getElementById('nav-pending-badge');
@@ -2237,17 +2339,35 @@
         activeDispatches += Number(r.activeAssignmentsCount || 0);
       });
 
-      document.getElementById('stat-resp-total').textContent = state.responders.items.length;
-      document.getElementById('stat-resp-onduty').textContent = onDuty;
-      document.getElementById('stat-resp-offduty').textContent = offDuty;
-      document.getElementById('stat-resp-active').textContent = activeDispatches;
-
-      if (emptyEl) {
-        emptyEl.classList.toggle('hidden', state.responders.items.length > 0);
-        emptyEl.innerHTML = '<p class="text-xs font-semibold text-[#777777]">No responders registered.</p>';
+      if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+        window.GeoSafeCounter.animateGroup([
+          { el: document.getElementById('stat-resp-total'), value: state.responders.items.length },
+          { el: document.getElementById('stat-resp-onduty'), value: onDuty },
+          { el: document.getElementById('stat-resp-offduty'), value: offDuty },
+          { el: document.getElementById('stat-resp-active'), value: activeDispatches },
+        ]);
+      } else {
+        document.getElementById('stat-resp-total').textContent = state.responders.items.length;
+        document.getElementById('stat-resp-onduty').textContent = onDuty;
+        document.getElementById('stat-resp-offduty').textContent = offDuty;
+        document.getElementById('stat-resp-active').textContent = activeDispatches;
       }
 
-      state.responders.items.forEach((r) => {
+      const availFilter = document.getElementById('responders-availability-filter')?.value || 'all';
+      const visibleResponders = state.responders.items.filter((r) => {
+        if (availFilter === 'on_duty') return r.availabilityStatus === 'On Duty';
+        if (availFilter === 'off_duty') return r.availabilityStatus !== 'On Duty';
+        return true;
+      });
+
+      if (emptyEl) {
+        emptyEl.classList.toggle('hidden', visibleResponders.length > 0);
+        emptyEl.innerHTML = availFilter === 'on_duty'
+          ? '<p class="text-xs font-semibold text-[#777777]">No responders are currently On Duty.</p>'
+          : '<p class="text-xs font-semibold text-[#777777]">No responders registered.</p>';
+      }
+
+      visibleResponders.forEach((r) => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 transition-colors';
         const status = r.availabilityStatus === 'Unavailable' ? 'On Break' : (r.availabilityStatus || 'Off Duty');
@@ -4322,10 +4442,12 @@
       state.analytics.data = data;
 
       const sum = data.summary || {};
-      document.getElementById('analytics-total-reports').textContent = Number(sum.totalReports || 0).toLocaleString();
-      document.getElementById('analytics-total-rescues').textContent = Number(sum.totalRescues || 0).toLocaleString();
-      document.getElementById('analytics-total-events').textContent = Number(sum.totalEvents || 0).toLocaleString();
-      document.getElementById('analytics-active-assignments').textContent = Number(sum.activeAssignments || 0).toLocaleString();
+      if (!window.GeoSafeAnalytics || typeof window.GeoSafeAnalytics.renderFromData !== 'function') {
+        document.getElementById('analytics-total-reports').textContent = Number(sum.totalReports || 0).toLocaleString();
+        document.getElementById('analytics-total-rescues').textContent = Number(sum.totalRescues || 0).toLocaleString();
+        document.getElementById('analytics-total-events').textContent = Number(sum.totalEvents || 0).toLocaleString();
+        document.getElementById('analytics-active-assignments').textContent = Number(sum.activeAssignments || 0).toLocaleString();
+      }
 
       const dist = data.categoryDistribution || {
         totalReports: Number(sum.totalReports || 0),
@@ -5020,7 +5142,75 @@
     openAnalyticsExportModal();
   }
 
+  function prepareAnalyticsPrintMetadata() {
+    const genEl = document.getElementById('analytics-print-generated-at');
+    const periodEl = document.getElementById('analytics-print-period');
+    const filtersEl = document.getElementById('analytics-print-filters');
+    const footerIdEl = document.getElementById('analytics-print-footer-id');
+
+    const now = new Date();
+    if (genEl) {
+      genEl.textContent = now.toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+
+    const periodSelect = document.getElementById('analytics-period-select');
+    const periodLabel = periodSelect && periodSelect.selectedIndex >= 0
+      ? periodSelect.options[periodSelect.selectedIndex].text
+      : 'Selected Period';
+    const rangeBadge = document.getElementById('analytics-applied-range-badge');
+    const rangeText = rangeBadge ? rangeBadge.textContent.trim() : '';
+    if (periodEl) {
+      periodEl.textContent = rangeText ? `${periodLabel} (${rangeText})` : periodLabel;
+    }
+
+    if (filtersEl) {
+      const chips = [];
+      const addSelectFilter = (id, label, emptyVal = 'all') => {
+        const el = document.getElementById(id);
+        if (!el || !el.value || el.value === emptyVal) return;
+        const txt = el.selectedIndex >= 0 ? el.options[el.selectedIndex].text : el.value;
+        chips.push(`<span><strong>${escapeHtml(label)}:</strong> ${escapeHtml(txt)}</span>`);
+      };
+      if (periodSelect && periodSelect.value === 'custom') {
+        const from = document.getElementById('analytics-date-from')?.value || '';
+        const to = document.getElementById('analytics-date-to')?.value || '';
+        if (from || to) {
+          chips.push(`<span><strong>Date Range:</strong> ${escapeHtml(from || '—')} to ${escapeHtml(to || '—')}</span>`);
+        }
+      }
+      addSelectFilter('analytics-filter-category', 'Incident Category', 'all');
+      addSelectFilter('analytics-filter-rescue-type', 'Rescue Type', 'all');
+      addSelectFilter('analytics-filter-status', 'Operation Status', 'all');
+      const locVal = (document.getElementById('analytics-filter-location')?.value || '').trim();
+      if (locVal) {
+        chips.push(`<span><strong>Street / Purok:</strong> ${escapeHtml(locVal)}</span>`);
+      }
+      addSelectFilter('analytics-filter-responder', 'Responder', '');
+      addSelectFilter('analytics-filter-org', 'Organization', 'all');
+
+      filtersEl.innerHTML = chips.length > 0
+        ? chips.join('')
+        : '<span><strong>Applied Filters:</strong> None (All Categories, All Rescue Types, All Statuses)</span>';
+    }
+
+    if (footerIdEl) {
+      const stamp = now.toISOString().slice(0, 10).replace(/-/g, '');
+      footerIdEl.textContent = `Report ID: GS-ANALYTICS-${stamp}`;
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeprint', prepareAnalyticsPrintMetadata);
+  }
+
   function printAnalyticsReport() {
+    prepareAnalyticsPrintMetadata();
     window.print();
   }
 
@@ -5296,12 +5486,6 @@
         renderMapMarkers();
       });
     }
-    const mapHospitalsToggle = document.getElementById('map-toggle-hospitals');
-    if (mapHospitalsToggle) {
-      mapHospitalsToggle.addEventListener('change', () => {
-        renderMapMarkers();
-      });
-    }
 
     // Reports Status Filter Pills
     document.querySelectorAll('.report-filter-btn').forEach((btn) => {
@@ -5424,52 +5608,6 @@
           state.users.pagination.page += 1;
           loadUsersList();
         }
-      });
-    }
-
-    // Password Assistance Tickets Queue Bindings
-    const paRefreshBtn = document.getElementById('pa-refresh-btn');
-    if (paRefreshBtn) paRefreshBtn.addEventListener('click', () => loadPasswordAssistanceTickets());
-    document.querySelectorAll('.pa-status-tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nextStatus = btn.getAttribute('data-pa-status') || 'pending';
-        paQueueState.statusFilter = nextStatus;
-        document.querySelectorAll('.pa-status-tab-btn').forEach((b) => {
-          const active = (b.getAttribute('data-pa-status') || '') === nextStatus;
-          b.className = active
-            ? 'pa-status-tab-btn px-3 py-1.5 rounded-md bg-[#202020] text-[#FFF9E8]'
-            : 'pa-status-tab-btn px-3 py-1.5 rounded-md text-[#555555] hover:text-[#202020]';
-        });
-        loadPasswordAssistanceTickets();
-      });
-    });
-    const paSearchInput = document.getElementById('pa-admin-search-input');
-    if (paSearchInput) {
-      let paTimer = null;
-      paSearchInput.addEventListener('input', (e) => {
-        clearTimeout(paTimer);
-        paTimer = setTimeout(() => {
-          paQueueState.search = e.target.value.trim();
-          loadPasswordAssistanceTickets();
-        }, 300);
-      });
-    }
-    const paModalCloseBtn = document.getElementById('pa-modal-close-btn');
-    if (paModalCloseBtn) paModalCloseBtn.addEventListener('click', closePasswordAssistanceModal);
-    const paApproveBtn = document.getElementById('pa-modal-approve-btn');
-    if (paApproveBtn) paApproveBtn.addEventListener('click', approveSelectedPasswordTicket);
-    const paRejectBtn = document.getElementById('pa-modal-reject-btn');
-    if (paRejectBtn) paRejectBtn.addEventListener('click', rejectSelectedPasswordTicket);
-    const paCopyBtn = document.getElementById('pa-copy-temp-btn');
-    if (paCopyBtn) {
-      paCopyBtn.addEventListener('click', async () => {
-        const val = document.getElementById('pa-temp-password-value')?.textContent || '';
-        if (!val) return;
-        try {
-          await navigator.clipboard.writeText(val);
-          paCopyBtn.textContent = 'Copied!';
-          setTimeout(() => { paCopyBtn.textContent = 'Copy'; }, 2000);
-        } catch (_) {}
       });
     }
 
@@ -5764,13 +5902,6 @@
           }
           if (evtName === 'responder:location-offline') {
             removeAdminResponderLocationMarker(detail.data && detail.data.userId);
-            return;
-          }
-          if (evtName === 'password-assistance-submitted' || evtName === 'password-assistance-updated') {
-            loadPasswordAssistanceTickets({ silent: true });
-            if (evtName === 'password-assistance-submitted' && typeof showBannerMessage === 'function') {
-              showBannerMessage('New Password Assistance ticket submitted.', 'info');
-            }
             return;
           }
 
@@ -6197,264 +6328,7 @@
   }
 
   // ============================================================================
-  // PASSWORD ASSISTANCE TICKETS QUEUE & MODAL
-  // ============================================================================
-  const paQueueState = {
-    statusFilter: 'pending',
-    search: '',
-    items: [],
-    activeTicket: null,
-    isSubmitting: false,
-  };
-
-  async function loadPasswordAssistanceTickets(opts = {}) {
-    const tbody = document.getElementById('pa-tickets-tbody');
-    const loadingEl = document.getElementById('pa-tickets-loading');
-    const emptyEl = document.getElementById('pa-tickets-empty');
-    const badgeEl = document.getElementById('pa-pending-badge');
-    if (!tbody) return;
-
-    if (!opts.silent && loadingEl) loadingEl.classList.remove('hidden');
-    if (emptyEl) emptyEl.classList.add('hidden');
-
-    try {
-      const params = new URLSearchParams({
-        status: paQueueState.statusFilter || 'pending',
-        search: paQueueState.search || '',
-      });
-      const data = await apiRequest(`/password-assistance?${params.toString()}`);
-      const tickets = data.tickets || [];
-      const counts = data.counts || { pending: 0 };
-      paQueueState.items = tickets;
-
-      const pendingCount = Number(counts.pending || 0);
-      const navBadgeEl = document.getElementById('pa-nav-badge');
-      if (navBadgeEl) {
-        navBadgeEl.textContent = String(pendingCount);
-        navBadgeEl.classList.toggle('hidden', pendingCount <= 0);
-      }
-      if (badgeEl) {
-        badgeEl.textContent = `${pendingCount} Pending`;
-        badgeEl.className = pendingCount > 0
-          ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200'
-          : 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200';
-      }
-
-      if (loadingEl) loadingEl.classList.add('hidden');
-
-      if (!tickets.length) {
-        tbody.innerHTML = '';
-        if (emptyEl) emptyEl.classList.remove('hidden');
-        return;
-      }
-
-      tbody.innerHTML = tickets.map((t) => {
-        const submittedText = t.createdAt
-          ? new Date(t.createdAt).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-          : '—';
-        const statusStyles = {
-          pending: 'bg-amber-100 text-amber-800',
-          in_review: 'bg-blue-100 text-blue-800',
-          approved: 'bg-emerald-100 text-emerald-800',
-          rejected: 'bg-red-100 text-red-700',
-          resolved: 'bg-emerald-100 text-emerald-800',
-        };
-        const statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${statusStyles[t.status] || 'bg-slate-100 text-slate-700'} uppercase">${escapeHtml(String(t.status || '').replace('_', ' '))}</span>`;
-        const shortDesc = String(t.description || '').length > 65
-          ? `${String(t.description).slice(0, 65)}...`
-          : String(t.description || '');
-
-        return `
-          <tr onclick="window.GeoSafeAdmin.openPasswordAssistanceModal(${Number(t.id)})" class="hover:bg-slate-50 transition-colors cursor-pointer">
-            <td class="px-4 py-3 text-xs font-mono font-bold text-[#0B203B] whitespace-nowrap">${escapeHtml(t.ticketReference || '')}</td>
-            <td class="px-4 py-3 text-xs">
-              <div class="font-bold text-[#202020]">${escapeHtml(t.submittedName || '')}</div>
-              <div class="text-[11px] text-[#64748B]">${escapeHtml(t.submittedEmail || '')}${t.submittedPhone ? ` • ${escapeHtml(t.submittedPhone)}` : ''}</div>
-            </td>
-            <td class="px-4 py-3 text-xs uppercase font-semibold text-[#475569] whitespace-nowrap">${escapeHtml(t.accountRole || '')}</td>
-            <td class="px-4 py-3 text-xs text-[#334155] max-w-xs">${escapeHtml(shortDesc)}</td>
-            <td class="px-4 py-3 text-xs text-[#475569] whitespace-nowrap">${escapeHtml(submittedText)}</td>
-            <td class="px-4 py-3 text-xs whitespace-nowrap">${statusBadge}</td>
-            <td class="px-4 py-3 text-xs text-right whitespace-nowrap">
-              <button type="button" onclick="event.stopPropagation(); window.GeoSafeAdmin.openPasswordAssistanceModal(${Number(t.id)})"
-                class="h-8 px-3 rounded-md bg-[#0B203B] hover:bg-[#164579] text-white text-[11px] font-bold transition-colors">
-                Review Ticket
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    } catch (err) {
-      if (loadingEl) loadingEl.classList.add('hidden');
-      if (emptyEl) emptyEl.classList.add('hidden');
-      if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-xs font-semibold text-red-700">${escapeHtml(err.message || 'Unable to load password reset requests.')}</td></tr>`;
-      }
-      console.error('[Admin] loadPasswordAssistanceTickets failed:', err.message);
-    }
-  }
-
-  function openPasswordAssistanceModal(ticketId) {
-    const ticket = paQueueState.items.find((t) => Number(t.id) === Number(ticketId));
-    if (!ticket) return;
-    paQueueState.activeTicket = ticket;
-
-    const modal = document.getElementById('password-assistance-modal');
-    const errBox = document.getElementById('pa-modal-error');
-    const tempBox = document.getElementById('pa-temp-password-box');
-    const tempVal = document.getElementById('pa-temp-password-value');
-    const chk = document.getElementById('pa-identity-confirmed-chk');
-    const reasonEl = document.getElementById('pa-modal-rejection-reason');
-    const actionBox = document.getElementById('pa-action-controls-box');
-    const existingBox = document.getElementById('pa-existing-decision-box');
-    const existingTitle = document.getElementById('pa-existing-decision-title');
-    const existingMeta = document.getElementById('pa-existing-decision-meta');
-    const existingReason = document.getElementById('pa-existing-decision-reason');
-
-    if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
-    if (tempBox) tempBox.classList.add('hidden');
-    if (tempVal) tempVal.textContent = '';
-    if (chk) chk.checked = false;
-    if (reasonEl) reasonEl.value = '';
-
-    const setText = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = val || '—';
-    };
-    setText('pa-modal-subtitle', `${ticket.ticketReference} • ${String(ticket.status || '').toUpperCase()}`);
-    setText('pa-detail-ref', ticket.ticketReference);
-    setText('pa-detail-submitted', ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : '—');
-    setText('pa-detail-name', ticket.submittedName);
-    setText('pa-detail-email', ticket.submittedEmail);
-    setText('pa-detail-phone', ticket.submittedPhone || 'Not provided');
-    setText('pa-detail-role', ticket.accountRole);
-    setText('pa-detail-status', String(ticket.status || '').replace('_', ' '));
-    setText('pa-detail-description', ticket.description);
-
-    const matchedInfoEl = document.getElementById('pa-matched-account-info');
-    if (matchedInfoEl) {
-      if (ticket.matchedAccount) {
-        const m = ticket.matchedAccount;
-        matchedInfoEl.innerHTML = `
-          <div><strong>${escapeHtml(m.userCode)}</strong> • ${escapeHtml(m.name)} (${escapeHtml(m.role)})</div>
-          <div class="text-[11px] text-[#64748B]">Email: ${escapeHtml(m.email)}${m.phone ? ` • Registered Mobile: ${escapeHtml(m.phone)}` : ''} • Status: <strong>${escapeHtml(m.accountStatus)}</strong></div>
-        `;
-      } else {
-        matchedInfoEl.innerHTML = '<span class="text-red-700 font-semibold">No matching account found in PostgreSQL for this email address.</span>';
-      }
-    }
-
-    const canAct = ['pending', 'in_review'].includes(ticket.status);
-    if (actionBox) actionBox.classList.toggle('hidden', !canAct);
-
-    if (!canAct && existingBox) {
-      const isApprovedDecision = ticket.status === 'approved' || ticket.status === 'resolved';
-      existingBox.classList.remove('hidden');
-      existingBox.className = isApprovedDecision
-        ? 'p-3.5 rounded-lg border border-emerald-200 bg-emerald-50 space-y-1'
-        : 'p-3.5 rounded-lg border border-red-200 bg-red-50 space-y-1';
-      if (existingTitle) {
-        existingTitle.textContent = isApprovedDecision ? 'Approved — Temporary Password Issued' : 'Request Rejected';
-      }
-      if (existingMeta) {
-        const revTime = ticket.reviewedAt ? new Date(ticket.reviewedAt).toLocaleString() : '—';
-        existingMeta.textContent = `Reviewed by ${ticket.reviewedByName || 'Administrator'} on ${revTime}`;
-      }
-      if (existingReason) {
-        existingReason.textContent = ticket.decisionReason ? `Note: ${ticket.decisionReason}` : '';
-      }
-    } else if (existingBox) {
-      existingBox.classList.add('hidden');
-    }
-
-    if (modal) modal.classList.remove('hidden');
-  }
-
-  function closePasswordAssistanceModal() {
-    const modal = document.getElementById('password-assistance-modal');
-    if (modal) modal.classList.add('hidden');
-    const tempVal = document.getElementById('pa-temp-password-value');
-    if (tempVal) tempVal.textContent = '';
-    paQueueState.activeTicket = null;
-  }
-
-  function setPaSubmitting(isBusy) {
-    paQueueState.isSubmitting = isBusy;
-    ['pa-modal-approve-btn', 'pa-modal-reject-btn'].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (btn) btn.disabled = isBusy;
-    });
-  }
-
-  async function approveSelectedPasswordTicket() {
-    if (!paQueueState.activeTicket || paQueueState.isSubmitting) return;
-    const errBox = document.getElementById('pa-modal-error');
-    const chk = document.getElementById('pa-identity-confirmed-chk');
-    if (errBox) errBox.classList.add('hidden');
-
-    if (!chk || !chk.checked) {
-      if (errBox) {
-        errBox.textContent = 'Please check the confirmation box verifying the applicant identity first.';
-        errBox.classList.remove('hidden');
-      }
-      return;
-    }
-
-    setPaSubmitting(true);
-    try {
-      const data = await apiRequest(`/password-assistance/${encodeURIComponent(paQueueState.activeTicket.id)}/approve`, {
-        method: 'POST',
-        body: JSON.stringify({ identityVerified: true }),
-      });
-      const tempBox = document.getElementById('pa-temp-password-box');
-      const tempVal = document.getElementById('pa-temp-password-value');
-      const actionBox = document.getElementById('pa-action-controls-box');
-      if (tempVal) tempVal.textContent = data.temporaryPassword || '';
-      if (tempBox) tempBox.classList.remove('hidden');
-      if (actionBox) actionBox.classList.add('hidden');
-      showBannerMessage(`Temporary password issued for ${data.ticketReference}.`, 'success');
-      await loadPasswordAssistanceTickets();
-    } catch (err) {
-      if (errBox) { errBox.textContent = err.message || 'Unable to approve ticket.'; errBox.classList.remove('hidden'); }
-    } finally {
-      setPaSubmitting(false);
-    }
-  }
-
-  async function rejectSelectedPasswordTicket() {
-    if (!paQueueState.activeTicket || paQueueState.isSubmitting) return;
-    const errBox = document.getElementById('pa-modal-error');
-    const reason = (document.getElementById('pa-modal-rejection-reason')?.value || '').trim();
-    if (errBox) errBox.classList.add('hidden');
-
-    if (reason.length < 5) {
-      if (errBox) {
-        errBox.textContent = 'Please enter a rejection reason (at least 5 characters).';
-        errBox.classList.remove('hidden');
-      }
-      return;
-    }
-
-    setPaSubmitting(true);
-    try {
-      await apiRequest(`/password-assistance/${encodeURIComponent(paQueueState.activeTicket.id)}/reject`, {
-        method: 'POST',
-        body: JSON.stringify({ reason }),
-      });
-      closePasswordAssistanceModal();
-      showBannerMessage('Password assistance ticket rejected.', 'info');
-      await loadPasswordAssistanceTickets();
-    } catch (err) {
-      if (errBox) { errBox.textContent = err.message || 'Unable to reject ticket.'; errBox.classList.remove('hidden'); }
-    } finally {
-      setPaSubmitting(false);
-    }
-  }
-
   window.GeoSafeAdmin = {
-    loadPasswordAssistanceTickets,
-    openPasswordAssistanceModal,
-    closePasswordAssistanceModal,
     retryEvidenceImage(btn) {
       const box = btn && btn.closest ? btn.closest('.relative') || btn.parentElement?.parentElement : null;
       const rawSrc = btn?.getAttribute('data-src') || '';
@@ -6563,7 +6437,8 @@
     resetFacilityForm,
     editAdminFacility,
     saveAdminFacility,
-    toggleFacilityActiveStatus
+    toggleFacilityActiveStatus,
+    navigateFromDashboardKpi
   };
 
   document.addEventListener('DOMContentLoaded', initAdminPortal);

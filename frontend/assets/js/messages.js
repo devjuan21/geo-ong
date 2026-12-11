@@ -19,6 +19,7 @@
     isLoadingList: false,
     isLoadingThread: false,
     isLoadingOlder: false,
+    detailsReturnContext: null,
   };
 
   let listFetchSeq = 0;
@@ -91,15 +92,36 @@
     document.getElementById('messages-error-banner')?.classList.add('hidden');
   }
 
-  function renderStatusBadge(status) {
+  function getStatusBadgeMeta(status) {
     const s = String(status || 'Active');
     if (s === 'Completed') {
-      return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">Completed</span>';
+      return {
+        label: 'Completed',
+        classes: 'bg-slate-100 text-slate-700 border-slate-200'
+      };
     }
     if (s === 'Closed') {
-      return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">Closed</span>';
+      return {
+        label: 'Closed',
+        classes: 'bg-red-50 text-red-700 border-red-200'
+      };
     }
-    return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Active</span>';
+    return {
+      label: 'Active',
+      classes: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    };
+  }
+
+  function renderStatusBadge(status) {
+    const meta = getStatusBadgeMeta(status);
+    return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${meta.classes}">${meta.label}</span>`;
+  }
+
+  function applyThreadStatusBadge(el, status) {
+    if (!el) return;
+    const meta = getStatusBadgeMeta(status);
+    el.textContent = meta.label;
+    el.className = `inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap flex-shrink-0 ${meta.classes}`;
   }
 
   function syncUnreadHeaderBadges() {
@@ -153,6 +175,27 @@
     const params = new URLSearchParams(window.location.search || '');
     const reqConvId = params.get('conversationId');
     const reqRescueId = params.get('rescueId');
+    const fromSource = params.get('from');
+    const openRef = params.get('openRef');
+    if (fromSource === 'report-rescue' || fromSource === 'rescue-requests' || fromSource === 'reports' || fromSource === 'index') {
+      const targetPage = fromSource === 'rescue-requests'
+        ? 'rescue-requests.html'
+        : fromSource === 'reports'
+          ? 'reports.html'
+          : fromSource === 'index'
+            ? 'index.html'
+            : 'report-rescue.html';
+      state.detailsReturnContext = {
+        fromSource,
+        openRef: openRef || '',
+        targetConvId: reqConvId ? Number(reqConvId) : null,
+        targetRescueId: reqRescueId ? Number(reqRescueId) : null,
+        href: openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage,
+      };
+    } else {
+      state.detailsReturnContext = null;
+    }
+    syncThreadBackNavigation(null);
 
     if (reqConvId) {
       const targetId = Number(reqConvId);
@@ -437,11 +480,48 @@
     document.getElementById('messages-archive-drawer')?.classList.add('hidden');
   }
 
+  function isDetailsContextActiveFor(conv) {
+    const ctx = state.detailsReturnContext;
+    if (!ctx || !conv) return false;
+    if (ctx.targetConvId && Number(conv.id) === ctx.targetConvId) return true;
+    if (ctx.targetRescueId && Number(conv.rescueId) === ctx.targetRescueId) return true;
+    if (ctx.openRef && String(conv.rescueReference || '').toLowerCase() === ctx.openRef.trim().toLowerCase()) return true;
+    return !ctx.targetConvId && !ctx.targetRescueId && !ctx.openRef;
+  }
+
+  function syncThreadBackNavigation(conv) {
+    const returnBtn = document.getElementById('thread-return-details-btn');
+    const backListBtn = document.getElementById('thread-back-list-btn');
+    const useDetailsBack = isDetailsContextActiveFor(conv);
+
+    if (returnBtn) {
+      if (useDetailsBack && state.detailsReturnContext) {
+        returnBtn.href = state.detailsReturnContext.href;
+        returnBtn.classList.remove('hidden');
+        returnBtn.classList.add('inline-flex');
+      } else {
+        returnBtn.classList.add('hidden');
+        returnBtn.classList.remove('inline-flex');
+      }
+    }
+
+    if (backListBtn) {
+      if (useDetailsBack) {
+        backListBtn.classList.add('hidden');
+        backListBtn.classList.remove('inline-flex', 'lg:hidden');
+      } else {
+        backListBtn.classList.remove('hidden');
+        backListBtn.classList.add('lg:hidden', 'inline-flex');
+      }
+    }
+  }
+
   function updateThreadArchiveButton(conv) {
     const btn = document.getElementById('thread-archive-btn');
     const labelEl = document.getElementById('thread-archive-btn-label');
     if (!btn || !labelEl || !conv) return;
     btn.classList.remove('hidden');
+    btn.classList.add('inline-flex');
     const isArch = Boolean(conv.isArchived);
     labelEl.textContent = isArch ? 'Unarchive' : 'Archive';
     btn.title = isArch ? 'Restore to active chats' : 'Archive conversation';
@@ -718,8 +798,11 @@
     state.isLoadingOlder = false;
 
     const params = new URLSearchParams(window.location.search || '');
-    if (params.get('from') === 'report-rescue') {
-      window.location.href = 'report-rescue.html';
+    const fromSource = params.get('from');
+    const openRef = params.get('openRef');
+    if (fromSource === 'report-rescue' || fromSource === 'rescue-requests') {
+      const targetPage = fromSource === 'rescue-requests' ? 'rescue-requests.html' : 'report-rescue.html';
+      window.location.href = openRef ? `${targetPage}?openRef=${encodeURIComponent(openRef)}` : targetPage;
       return;
     }
     renderActiveThreadState();
@@ -914,9 +997,7 @@
 
     const statusBadge = document.getElementById('thread-status-badge');
     if (statusBadge) {
-      statusBadge.outerHTML = `<span id="thread-status-badge">${renderStatusBadge(
-        conv.conversationStatus
-      )}</span>`;
+      applyThreadStatusBadge(statusBadge, conv.conversationStatus);
     }
 
     const subText =
@@ -926,6 +1007,7 @@
             conv.rescueAddress ? ` • ${conv.rescueAddress}` : ''
           }`;
     document.getElementById('thread-participant-sub').textContent = subText;
+    syncThreadBackNavigation(conv);
     updateThreadArchiveButton(conv);
 
     const inputEl = document.getElementById('messages-compose-input');

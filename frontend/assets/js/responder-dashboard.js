@@ -144,10 +144,19 @@ function renderStatistics(stats) {
   const progressEl = document.getElementById('stat-progress');
   const completedEl = document.getElementById('stat-completed');
 
-  if (activeEl) activeEl.textContent = stats.active || 0;
-  if (pendingEl) pendingEl.textContent = stats.pending || 0;
-  if (progressEl) progressEl.textContent = stats.inProgress || 0;
-  if (completedEl) completedEl.textContent = stats.completed || 0;
+  if (window.GeoSafeCounter && typeof window.GeoSafeCounter.animateGroup === 'function') {
+    window.GeoSafeCounter.animateGroup([
+      { el: activeEl, value: Number(stats.active || 0) },
+      { el: pendingEl, value: Number(stats.pending || 0) },
+      { el: progressEl, value: Number(stats.inProgress || 0) },
+      { el: completedEl, value: Number(stats.completed || 0) },
+    ]);
+  } else {
+    if (activeEl) activeEl.textContent = stats.active || 0;
+    if (pendingEl) pendingEl.textContent = stats.pending || 0;
+    if (progressEl) progressEl.textContent = stats.inProgress || 0;
+    if (completedEl) completedEl.textContent = stats.completed || 0;
+  }
 }
 
 function renderActiveAssignments(assignments) {
@@ -208,12 +217,6 @@ function renderActiveAssignments(assignments) {
             <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
               <i data-lucide="users" class="w-3.5 h-3.5 text-red-600"></i>
               <span>${a.peopleCount} ${a.peopleCount > 1 ? 'People Trapped' : 'Person Trapped'}</span>
-            </div>
-          ` : ''}
-          ${a.dispatchInstructions ? `
-            <div class="mt-1.5 px-2.5 py-2 bg-slate-50 rounded-md border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
-              <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0 mt-0.5"></i>
-              <span class="line-clamp-2 leading-relaxed"><strong class="text-slate-900 font-semibold">Dispatch Note:</strong> ${a.dispatchInstructions}</span>
             </div>
           ` : ''}
         </div>

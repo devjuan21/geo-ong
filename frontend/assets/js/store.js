@@ -1138,7 +1138,7 @@ class GeoSafeStore {
     }
 
     const apiBase = (this.config && this.config.API_BASE_URL) ? this.config.API_BASE_URL : '/api';
-    const endpoint = apiBase.endsWith('/api') ? `${apiBase}/register` : '/api/register';
+    const endpoint = apiBase.endsWith('/api') ? `${apiBase}/auth/register/request-otp` : '/api/auth/register/request-otp';
 
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -1162,18 +1162,75 @@ class GeoSafeStore {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (response.status === 409) {
-        throw new Error(data.error || 'This email address is already registered. Please sign in instead.');
-      }
-      if (data.errors && data.errors.length) {
-        throw new Error(data.errors[0].msg || data.error || 'Invalid registration details.');
-      }
-      throw new Error(data.error || `Registration failed (HTTP ${response.status}).`);
+      const err = new Error(
+        (data.errors && data.errors.length && data.errors[0].msg) ||
+        data.error ||
+        `Registration verification failed (HTTP ${response.status}).`
+      );
+      err.status = response.status;
+      err.retryAfterSeconds = data.retryAfterSeconds;
+      throw err;
     }
 
     return {
       success: true,
-      message: data.message || 'Registration successful. Please sign in.',
+      message: data.message || 'If this email address is eligible for registration, a 6-digit verification code has been sent.',
+      cooldownSeconds: data.cooldownSeconds || 60,
+      expiresInSeconds: data.expiresInSeconds || 300
+    };
+  }
+
+  async resendResidentRegistrationOtp(email) {
+    if (!this.isOnline()) {
+      throw new Error('Network offline. Resending verification code requires an active internet connection.');
+    }
+    const apiBase = (this.config && this.config.API_BASE_URL) ? this.config.API_BASE_URL : '/api';
+    const endpoint = apiBase.endsWith('/api') ? `${apiBase}/auth/register/resend-otp` : '/api/auth/register/resend-otp';
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ email: String(email || '').trim().toLowerCase() })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const err = new Error(data.error || `Unable to resend verification code (HTTP ${response.status}).`);
+      err.status = response.status;
+      err.retryAfterSeconds = data.retryAfterSeconds;
+      throw err;
+    }
+    return {
+      success: true,
+      message: data.message || 'A new 6-digit verification code has been sent.',
+      cooldownSeconds: data.cooldownSeconds || 60,
+    };
+  }
+
+  async verifyResidentRegistrationOtp(email, otp) {
+    if (!this.isOnline()) {
+      throw new Error('Network offline. Verification requires an active internet connection.');
+    }
+    const apiBase = (this.config && this.config.API_BASE_URL) ? this.config.API_BASE_URL : '/api';
+    const endpoint = apiBase.endsWith('/api') ? `${apiBase}/auth/register/verify-otp` : '/api/auth/register/verify-otp';
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        email: String(email || '').trim().toLowerCase(),
+        otp: String(otp || '').trim()
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const err = new Error(data.error || `Verification failed (HTTP ${response.status}).`);
+      err.status = response.status;
+      err.remainingAttempts = data.remainingAttempts;
+      throw err;
+    }
+    return {
+      success: true,
+      message: data.message || 'Email verified and Resident account created. Please sign in.',
       user: data.user,
       redirectTo: data.redirectTo || '/login.html'
     };

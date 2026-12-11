@@ -5,15 +5,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Messages - GeoSafe Resident Portal | Barangay Bayanan</title>
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205a">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205a">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205a">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205a">
-  <link rel="manifest" href="/site.webmanifest?v=20261205a">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205b">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205b">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205b">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205b">
+  <link rel="manifest" href="/site.webmanifest?v=20261205b">
   <link rel="stylesheet" href="./assets/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="./assets/js/theme.js?v=20261207a"></script>
 </head>
 
 <body data-messages-role="Resident"
@@ -117,35 +118,49 @@
         <!-- Active Thread View -->
         <div id="messages-thread-active" class="hidden flex-1 flex flex-col min-h-0">
           <!-- Thread Header -->
-          <div id="messages-thread-header" class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 flex-shrink-0">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <button type="button" onclick="window.GeoSafeMessages.backToConversationList()"
-                class="lg:hidden p-1.5 rounded-md border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 flex-shrink-0"
-                title="Back to list">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-                </svg>
-              </button>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h2 id="thread-participant-name" class="text-xs sm:text-sm font-semibold text-slate-900 truncate">—</h2>
-                  <span id="thread-rescue-ref"
-                    class="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 gs-tabular">—</span>
-                  <span id="thread-status-badge"
-                    class="text-[10px] font-semibold px-2 py-0.5 rounded border">Active</span>
-                </div>
-                <p id="thread-participant-sub" class="text-[11px] text-slate-500 truncate mt-0.5">—</p>
+          <div id="messages-thread-header" class="px-3.5 sm:px-5 py-3 border-b border-slate-200 bg-slate-50 flex flex-col gap-2 flex-shrink-0">
+            <!-- Row 1: Conversation Identity & Actions -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h2 id="thread-participant-name" class="text-sm font-bold text-slate-900 truncate max-w-full">—</h2>
+                <span id="thread-rescue-ref"
+                  class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 gs-tabular whitespace-nowrap flex-shrink-0">—</span>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-shrink-0">
+                <button type="button" id="thread-back-list-btn"
+                  onclick="window.GeoSafeMessages.backToConversationList()"
+                  class="lg:hidden hidden h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                  title="Back to Messages" aria-label="Back to Messages">
+                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                  </svg>
+                  <span>Back to Messages</span>
+                </button>
+                <a id="thread-return-details-btn" href="rescue-requests.html"
+                  class="hidden h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                  title="Return to original details">
+                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                  </svg>
+                  <span>Back to Details</span>
+                </a>
+                <button type="button" id="thread-archive-btn"
+                  onclick="window.GeoSafeMessages.toggleActiveConversationArchive()"
+                  class="hidden h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 items-center justify-center gap-1.5 whitespace-nowrap flex-shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                  title="Archive conversation">
+                  <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
+                  </svg>
+                  <span id="thread-archive-btn-label">Archive</span>
+                </button>
               </div>
             </div>
-            <button type="button" id="thread-archive-btn"
-              onclick="window.GeoSafeMessages.toggleActiveConversationArchive()"
-              class="hidden h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5 flex-shrink-0 transition-colors"
-              title="Archive conversation">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"></path>
-              </svg>
-              <span id="thread-archive-btn-label">Archive</span>
-            </button>
+            <!-- Row 2: Responder Information & Status -->
+            <div class="flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0 pt-2 border-t border-slate-200/70">
+              <span id="thread-status-badge"
+                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap flex-shrink-0">Active</span>
+              <p id="thread-participant-sub" class="text-xs text-slate-600 truncate min-w-0 flex-1">—</p>
+            </div>
           </div>
 
           <!-- Messages History Scroll Container -->
@@ -164,7 +179,7 @@
           <!-- Closed Conversation Notice -->
           <div id="messages-closed-banner" class="hidden px-4 py-2 bg-[#FFF1F1] border-t border-[#FFC2C2] text-[11px] font-semibold text-[#B82828] flex items-center gap-2 flex-shrink-0">
             <span class="w-2 h-2 rounded-full bg-[#D93636] flex-shrink-0"></span>
-            <span id="messages-closed-banner-text">Conversation Closed – Assignment Completed. Messaging is unavailable because this assignment has been completed.</span>
+            <span id="messages-closed-banner-text">Conversation Closed â€“ Assignment Completed. Messaging is unavailable because this assignment has been completed.</span>
           </div>
 
           <!-- Message Input Bar -->
@@ -228,8 +243,8 @@
   <script src="./assets/js/mock-data.js"></script>
   <script src="./assets/js/store.js?v=20261127c"></script>
   <script src="./assets/js/toast.js"></script>
-  <script src="./assets/js/components.js"></script>
-  <script src="./assets/js/messages.js?v=20261127c"></script>
+  <script src="./assets/js/components.js?v=20261207b"></script>
+  <script src="./assets/js/messages.js?v=20261207d"></script>
 </body>
 
 </html>

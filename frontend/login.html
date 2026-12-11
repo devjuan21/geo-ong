@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In - GeoSafe</title>
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205a">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205a">
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205a">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205a">
-  <link rel="manifest" href="/site.webmanifest?v=20261205a">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261205b">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=20261205b">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=20261205b">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261205b">
+  <link rel="manifest" href="/site.webmanifest?v=20261205b">
   <link rel="stylesheet" href="./assets/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,6 +29,7 @@
       background-size: 36px 36px;
     }
   </style>
+  <script src="./assets/js/theme.js?v=20261207a"></script>
 </head>
 <body class="bg-white text-[#0F172A] antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row font-sans selection:bg-[#164579] selection:text-white">
 
@@ -50,17 +51,16 @@
     </div>
 
     <!-- Center Hero + Decorative Bayanan Map -->
-    <div class="my-auto py-2 lg:py-4 space-y-5 max-w-[660px]">
+    <div class="my-auto py-2 lg:py-3 space-y-4 sm:space-y-5 max-w-[660px] min-w-0">
       <div class="space-y-2.5">
-        <p class="text-[11px] sm:text-xs font-medium text-[#9EB8D6] tracking-wide">
-          Barangay Bayanan &middot; Emergency Operations Portal
+        <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9EB8D6]">
+          CAPSTONE PROJECT
         </p>
-        <h1 id="auth-hero-title" class="text-2xl sm:text-[30px] lg:text-[34px] font-bold text-white leading-[1.16] tracking-tight">
-          GeoSafe &mdash; Barangay Bayanan<br class="hidden sm:inline"> Emergency Operations Center
+        <h1 id="auth-hero-title"
+          class="text-lg sm:text-[22px] lg:text-[25px] xl:text-[27px] font-bold text-white leading-[1.32] tracking-[-0.015em] break-words"
+          style="text-wrap: balance;">
+          A Geolocation-Based Disaster Reporting and Emergency Assistance Application with Real-Time Alerts and Safety Communication Features for Barangay Bayanan.
         </h1>
-        <p class="text-xs sm:text-[13px] text-[#9EB8D6] leading-relaxed max-w-[540px]">
-          Coordinated incident monitoring, rapid responder dispatch, and official community safety access for Barangay Bayanan.
-        </p>
       </div>
 
       <!-- Rectangular Decorative Map Presentation -->
@@ -68,7 +68,7 @@
         <img
           src="./assets/icons/bayanan-login-map.jpg"
           alt="Barangay Bayanan, Muntinlupa City map illustration"
-          class="w-full h-auto block object-cover"
+          class="w-full h-auto max-h-[265px] block object-cover"
         >
       </div>
     </div>
@@ -84,14 +84,30 @@
   <main class="order-1 lg:order-2 w-full lg:w-[42%] bg-white flex flex-col justify-center items-center px-6 py-9 sm:px-10 lg:px-12 lg:h-full overflow-y-auto">
     <div class="w-full max-w-[390px]">
 
-      <!-- Heading & Subtitle -->
-      <div class="mb-6">
-        <h2 id="auth-card-title" class="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight">
-          Welcome Back
-        </h2>
-        <p id="auth-card-subtitle" class="text-[13px] text-[#64748B] mt-1">
-          Sign in to access your account.
-        </p>
+      <!-- Heading & Subtitle + Theme Toggle -->
+      <div class="mb-6 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 id="auth-card-title" class="text-[26px] font-bold text-[#0F172A] tracking-tight leading-tight">
+            Welcome Back
+          </h2>
+          <p id="auth-card-subtitle" class="text-[13px] text-[#64748B] mt-1">
+            Sign in to access your account.
+          </p>
+        </div>
+        <button type="button" data-geosafe-theme-toggle
+          onclick="window.GeoSafeTheme && window.GeoSafeTheme.toggle()"
+          aria-label="Toggle Light or Dark Mode"
+          aria-pressed="false"
+          title="Toggle Light / Dark Mode"
+          class="gs-theme-toggle inline-flex items-center justify-center gap-1.5 h-8 px-2.5 mt-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors flex-shrink-0">
+          <span data-theme-icon class="inline-flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+            </svg>
+          </span>
+          <span data-theme-label class="hidden sm:inline">Light</span>
+        </button>
       </div>
 
       <!-- 1. SIGN IN FORM -->
@@ -236,18 +252,18 @@
           <div>
             <p class="text-xs font-semibold text-[#1E293B]">Identity Documents <span class="text-[#DC2626]">*</span></p>
             <p class="text-[11px] text-[#64748B] leading-relaxed">
-              Capture a live photo of your Barangay Bayanan Address ID and a selfie holding the same ID. Your account becomes active immediately after registration.
+              Capture a live photo of your Barangay Bayanan Address ID and a selfie holding the same ID. You will verify your email with a 6-digit code in the next step.
             </p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
             <!-- Slot 1: Barangay Address ID -->
-            <div class="rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold text-[#0F172A]">1. Barangay Address ID <span class="text-[#DC2626]">*</span></span>
-                <span id="reg-id-status" class="text-[10px] font-semibold text-[#64748B]">Required</span>
+            <div class="h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
+              <div class="flex items-start justify-between gap-2 min-h-[2rem]">
+                <span class="text-[11px] leading-tight font-semibold text-[#0F172A]">1. Barangay Address ID <span class="text-[#DC2626]">*</span></span>
+                <span id="reg-id-status" class="shrink-0 whitespace-nowrap text-[10px] leading-tight font-semibold text-[#64748B]">Required</span>
               </div>
-              <div class="relative aspect-[4/3] w-full overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
+              <div class="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
                 <div id="reg-id-placeholder" class="px-3 text-center text-[11px] text-[#CBD5E1]">
                   Camera not started
                 </div>
@@ -255,7 +271,7 @@
                 <img id="reg-id-preview" alt="Captured Barangay Address ID" class="hidden w-full h-full object-cover">
                 <canvas id="reg-id-canvas" class="hidden"></canvas>
               </div>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="mt-auto flex flex-wrap gap-1.5">
                 <button type="button" id="reg-id-start-btn"
                   class="flex-1 h-8 px-2.5 rounded border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[11px] font-semibold text-[#0F172A] transition-colors">
                   Open Camera
@@ -276,12 +292,12 @@
             </div>
 
             <!-- Slot 2: Selfie Holding the Same ID -->
-            <div class="rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold text-[#0F172A]">2. Selfie Holding ID <span class="text-[#DC2626]">*</span></span>
-                <span id="reg-selfie-status" class="text-[10px] font-semibold text-[#64748B]">Required</span>
+            <div class="h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
+              <div class="flex items-start justify-between gap-2 min-h-[2rem]">
+                <span class="text-[11px] leading-tight font-semibold text-[#0F172A]">2. Selfie Holding ID <span class="text-[#DC2626]">*</span></span>
+                <span id="reg-selfie-status" class="shrink-0 whitespace-nowrap text-[10px] leading-tight font-semibold text-[#64748B]">Required</span>
               </div>
-              <div class="relative aspect-[4/3] w-full overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
+              <div class="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded border border-[#E2E8F0] bg-[#0F172A] flex items-center justify-center">
                 <div id="reg-selfie-placeholder" class="px-3 text-center text-[11px] text-[#CBD5E1]">
                   Camera not started
                 </div>
@@ -289,7 +305,7 @@
                 <img id="reg-selfie-preview" alt="Captured Selfie Holding ID" class="hidden w-full h-full object-cover">
                 <canvas id="reg-selfie-canvas" class="hidden"></canvas>
               </div>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="mt-auto flex flex-wrap gap-1.5">
                 <button type="button" id="reg-selfie-start-btn"
                   class="flex-1 h-8 px-2.5 rounded border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[11px] font-semibold text-[#0F172A] transition-colors">
                   Open Camera
@@ -313,7 +329,7 @@
 
         <button type="submit" id="register-submit-btn"
           class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#164579]">
-          <span id="register-btn-text">Create Resident Account</span>
+          <span id="register-btn-text">Send Verification Code</span>
           <svg id="register-btn-spinner" class="hidden animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
@@ -325,6 +341,66 @@
           <button type="button" onclick="switchAuthTab('login')" class="font-semibold text-[#164579] hover:underline ml-1">Sign In</button>
         </p>
       </form>
+
+      <!-- 2B. RESIDENT REGISTRATION EMAIL OTP VERIFICATION STEP -->
+      <div id="register-otp-step" class="hidden space-y-4">
+        <div class="rounded-[6px] bg-[#F8FAFC] border border-[#CBD5E1] px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#164579]">Step 2 of 2</p>
+            <h3 class="text-sm font-bold text-[#0F172A]">Verify Your Email Address</h3>
+          </div>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#164579]/10 text-[#164579]">
+            5-Min Expiry
+          </span>
+        </div>
+
+        <div id="reg-otp-error" role="alert" class="hidden p-3 rounded-[6px] bg-red-50 border border-red-200 text-xs font-medium text-red-700 leading-relaxed"></div>
+        <div id="reg-otp-info" role="status" class="hidden p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 leading-relaxed"></div>
+
+        <form id="reg-otp-form" class="space-y-4" novalidate>
+          <p class="text-xs text-[#475569] leading-relaxed">
+            Enter the 6-digit verification code sent to
+            <strong id="reg-otp-masked-email" class="text-[#0F172A] break-all"></strong>
+            to activate your Resident account.
+          </p>
+
+          <div class="flex items-center justify-between gap-2" id="reg-otp-inputs">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 1" autocomplete="one-time-code"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 2"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 3"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 4"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 5"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+            <input type="text" inputmode="numeric" maxlength="1" aria-label="Registration OTP digit 6"
+              class="reg-otp-digit flex-1 min-w-0 h-11 sm:h-12 text-center text-lg font-bold font-mono rounded-[6px] border border-[#CBD5E1] bg-white text-[#0F172A] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
+          </div>
+
+          <div id="reg-otp-attempts-notice" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-[6px] px-3 py-2"></div>
+
+          <button type="submit" id="reg-verify-otp-btn"
+            class="w-full h-11 px-4 rounded-[6px] bg-[#164579] hover:bg-[#103661] text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#164579]">
+            <span id="reg-verify-otp-btn-text">Verify &amp; Create Account</span>
+            <svg id="reg-verify-otp-spinner" class="hidden animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+          </button>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+            <button type="button" id="reg-otp-back-btn" class="py-1 text-[#475569] hover:text-[#0F172A] hover:underline">
+              Edit registration details
+            </button>
+            <button type="button" id="reg-resend-otp-btn" disabled
+              class="py-1 font-semibold text-[#164579] hover:underline disabled:text-[#94A3B8] disabled:no-underline disabled:cursor-not-allowed">
+              Resend Code (60s)
+            </button>
+          </div>
+        </form>
+      </div>
 
       <!-- Right Panel Footer -->
       <p class="mt-8 pt-4 border-t border-[#F1F5F9] text-[11px] text-[#64748B] leading-relaxed">
@@ -342,7 +418,7 @@
           <img src="./assets/icons/geosafe-logo.jpg" alt="GeoSafe Logo" class="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-white/25" style="border-radius: 50%;">
           <div class="min-w-0">
             <h3 class="text-sm font-bold text-white leading-tight">Reset Your Password</h3>
-            <p id="fp-step-subtitle" class="text-[11px] text-[#9EB8D6] leading-tight mt-0.5">Step 1 of 4 — Enter Registered Email</p>
+            <p id="fp-step-subtitle" class="text-[11px] text-[#9EB8D6] leading-tight mt-0.5">Step 1 of 4 â€” Enter Registered Email</p>
           </div>
         </div>
         <button type="button" id="fp-close-btn" aria-label="Close forgot password modal" class="w-8 h-8 flex items-center justify-center rounded-[6px] text-[#9EB8D6] hover:text-white hover:bg-white/10 transition-colors flex-shrink-0">
@@ -422,7 +498,7 @@
           <div>
             <label for="fp-new-password" class="block text-xs font-semibold text-[#1E293B] mb-1.5">New Password <span class="text-[#DC2626]">*</span></label>
             <div class="relative">
-              <input type="password" id="fp-new-password" required minlength="8" autocomplete="new-password" placeholder="••••••••"
+              <input type="password" id="fp-new-password" required minlength="8" autocomplete="new-password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                 style="padding-right: 3.75rem;"
                 class="w-full h-11 pl-3.5 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
               <button type="button" id="fp-toggle-new-pw" aria-label="Toggle new password visibility"
@@ -435,7 +511,7 @@
           <div>
             <label for="fp-confirm-password" class="block text-xs font-semibold text-[#1E293B] mb-1.5">Confirm New Password <span class="text-[#DC2626]">*</span></label>
             <div class="relative">
-              <input type="password" id="fp-confirm-password" required minlength="8" autocomplete="new-password" placeholder="••••••••"
+              <input type="password" id="fp-confirm-password" required minlength="8" autocomplete="new-password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                 style="padding-right: 3.75rem;"
                 class="w-full h-11 pl-3.5 rounded-[6px] border border-[#CBD5E1] bg-white text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#164579] focus:ring-2 focus:ring-[#164579]/20 transition-colors">
               <button type="button" id="fp-toggle-confirm-pw" aria-label="Toggle confirm password visibility"
@@ -474,8 +550,8 @@
 
   <!-- Scripts -->
   <script src="./assets/js/mock-data.js"></script>
-  <script src="./assets/js/store.js?v=20261124d"></script>
+  <script src="./assets/js/store.js?v=20261205a"></script>
   <script src="./assets/js/toast.js"></script>
-  <script src="./assets/js/login.js?v=20261203a"></script>
+  <script src="./assets/js/login.js?v=20261205a"></script>
 </body>
 </html>

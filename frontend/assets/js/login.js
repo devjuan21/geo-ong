@@ -110,6 +110,11 @@ window.switchAuthTab = function (mode) {
       headerSwitchBtn.setAttribute('onclick', "switchAuthTab('register')");
     }
   }
+
+  const mainPanel = document.getElementById('auth-main-panel');
+  if (mainPanel) {
+    mainPanel.scrollTop = 0;
+  }
 };
 
 function setupPasswordVisibilityToggle() {

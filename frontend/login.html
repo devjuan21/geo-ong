@@ -81,8 +81,8 @@
   </section>
 
   <!-- RIGHT PANEL (42% on Desktop): Pure White Login Form -->
-  <main class="order-1 lg:order-2 w-full lg:w-[42%] bg-white flex flex-col justify-center items-center px-6 py-9 sm:px-10 lg:px-12 lg:h-full overflow-y-auto">
-    <div class="w-full max-w-[390px]">
+  <main id="auth-main-panel" class="order-1 lg:order-2 w-full lg:w-[42%] bg-white flex flex-col items-center px-6 py-8 sm:px-10 lg:px-10 lg:h-full min-h-0 overflow-y-auto overflow-x-hidden">
+    <div class="w-full max-w-[420px] my-auto min-w-0">
 
       <!-- Heading & Subtitle + Theme Toggle -->
       <div class="mb-6 flex items-start justify-between gap-3">
@@ -258,7 +258,7 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
             <!-- Slot 1: Barangay Address ID -->
-            <div class="h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
+            <div class="min-w-0 h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
               <div class="flex items-start justify-between gap-2 min-h-[2rem]">
                 <span class="text-[11px] leading-tight font-semibold text-[#0F172A]">1. Barangay Address ID <span class="text-[#DC2626]">*</span></span>
                 <span id="reg-id-status" class="shrink-0 whitespace-nowrap text-[10px] leading-tight font-semibold text-[#64748B]">Required</span>
@@ -292,7 +292,7 @@
             </div>
 
             <!-- Slot 2: Selfie Holding the Same ID -->
-            <div class="h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
+            <div class="min-w-0 h-full flex flex-col gap-2 rounded-[6px] border border-[#CBD5E1] bg-[#F8FAFC] p-2.5">
               <div class="flex items-start justify-between gap-2 min-h-[2rem]">
                 <span class="text-[11px] leading-tight font-semibold text-[#0F172A]">2. Selfie Holding ID <span class="text-[#DC2626]">*</span></span>
                 <span id="reg-selfie-status" class="shrink-0 whitespace-nowrap text-[10px] leading-tight font-semibold text-[#64748B]">Required</span>
@@ -552,6 +552,6 @@
   <script src="./assets/js/mock-data.js"></script>
   <script src="./assets/js/store.js?v=20261205a"></script>
   <script src="./assets/js/toast.js"></script>
-  <script src="./assets/js/login.js?v=20261205a"></script>
+  <script src="./assets/js/login.js?v=20261213a"></script>
 </body>
 </html>
